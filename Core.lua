@@ -32,8 +32,9 @@ local function SpellName(spellID)
 end
 
 -- Error firewall: no handler of this addon may ever raise into the client.
--- Each failure is logged (first 5 per site); a site that keeps failing is
--- switched off so it cannot spam, and the window shows that it stopped.
+-- Each failure is logged (first 5 per site) and remembered for /ibt, also with
+-- the log off; a site that keeps failing is switched off so it cannot spam,
+-- and the window says so (see Render).
 local MAX_ERRORS_PER_SITE = 5
 local errorCounts = {}
 local disabledSites = {}
@@ -52,7 +53,7 @@ local function Guard(site, fn)
       end
       if count >= MAX_ERRORS_PER_SITE then
         disabledSites[site] = true
-        Log.Add("error", { where = site, message = "site disabled after repeated errors" })
+        Log.Add("error", { where = site, message = "site disabled after repeated errors", siteOff = true })
       end
     end
   end
@@ -365,7 +366,8 @@ local selfTestGuarded = Guard("SelfTest", SelfTest)
 
 -- Display -----------------------------------------------------------------------
 -- Compact widget. Calm, structured look: cool blue/white palette, 1px borders,
--- alpha-only pulse with ADD blend.
+-- alpha-only pulse with ADD blend. The one loud element is the filled band
+-- behind the "NOW" signal, the moment to press.
 --
 -- Two-column table: labels left-aligned, values right-aligned in a fixed
 -- column so all numbers line up. Fixed row grid (y = offset from the top
@@ -385,22 +387,22 @@ local VALUE_WIDTH = 44
 local LABEL_WIDTH = INNER - VALUE_WIDTH
 local ROW = {
   number = -8, -- icon + headline estimate (21 pt, right-aligned)
-  signal = -38,
-  enemies = -54,
-  perTarget = -66,
-  dt = -80,
-  dtBar = -91,
-  vp = -97, -- Virulent Plague / Dread Plague: real time on the target
-  vpBar = -108, -- (PlagueAuras.lua), modelled time as fallback
-  dp = -114,
-  dpBar = -125,
-  timing = -133,
-  separator = -147,
-  erupts = -153, -- erupt total (damage meter; locked in combat)
-  real = -165, -- last combat: derived Blightfall hit (estimated)
-  predicted = -177, -- last combat: average prediction
+  signal = -38, -- centred in the "NOW" band (nowBand)
+  enemies = -58,
+  perTarget = -70,
+  dt = -84,
+  dtBar = -95,
+  vp = -101, -- Virulent Plague / Dread Plague: real time on the target
+  vpBar = -112, -- (PlagueAuras.lua), modelled time as fallback
+  dp = -118,
+  dpBar = -129,
+  timing = -137,
+  separator = -151,
+  erupts = -157, -- erupt total (damage meter; locked in combat)
+  real = -169, -- last combat: derived Blightfall hit (estimated)
+  predicted = -181, -- last combat: average prediction
 }
-local FRAME_HEIGHT = 193
+local FRAME_HEIGHT = 197
 local COLORS = {
   background = { 0.035, 0.045, 0.065 }, -- alpha from the transparency option
   border = { 0.20, 0.25, 0.34, 1 },
@@ -413,6 +415,8 @@ local COLORS = {
   barDT = { 0.36, 0.62, 1.00 },
   barPlagues = { 0.60, 0.50, 1.00 },
   now = { 0.55, 0.90, 1.00 },
+  onNow = { 0.02, 0.06, 0.10 }, -- text on the "NOW" band
+  error = { 0.90, 0.40, 0.40 },
   warn = { 0.95, 0.70, 0.40 },
 }
 -- Muted/dim text and bar track on a solid vs. a see-through background.
@@ -558,6 +562,41 @@ local estimateLine =
 
 local signalLine = Text("GameFontNormal", 10, nil, ROW.signal)
 
+-- "NOW" band: replaces the signal line while it is time to press. A solid
+-- cool fill with a big dark word and the reason, so the moment is visible from
+-- the corner of the eye and without sound ("plagues ending" has no voice cue).
+-- Its texts sit on an opaque fill: no shadow, and no outline at any background
+-- transparency, so they are not in the readability list.
+local NOW_BAND_TOP, NOW_BAND_HEIGHT = -33, 20
+local NOW_WORD_WIDTH = 50
+local nowBand = CreateFrame("Frame", nil, frame)
+nowBand:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, NOW_BAND_TOP)
+nowBand:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, NOW_BAND_TOP)
+nowBand:SetHeight(NOW_BAND_HEIGHT)
+nowBand:Hide()
+do
+  local fill = nowBand:CreateTexture(nil, "BACKGROUND")
+  fill:SetTexture(WHITE)
+  fill:SetAllPoints()
+  fill:SetVertexColor(Color(COLORS.now))
+end
+local function BandText(size, side, width)
+  local text = nowBand:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  local path = text:GetFont()
+  if path then
+    pcall(text.SetFont, text, path, size, "")
+  end
+  text:SetShadowColor(0, 0, 0, 0)
+  text:SetTextColor(Color(COLORS.onNow))
+  text:SetPoint(side, nowBand, side, side == "LEFT" and PAD - 1 or 1 - PAD, 0)
+  text:SetJustifyH(side)
+  text:SetWordWrap(false)
+  text:SetWidth(width)
+  return text
+end
+local nowWord = BandText(16, "LEFT", NOW_WORD_WIDTH)
+local nowReason = BandText(9, "RIGHT", INNER - NOW_WORD_WIDTH)
+
 local enemiesRow = TableRow(ROW.enemies, "ROW_ENEMIES")
 local perTargetRow = TableRow(ROW.perTarget, "ROW_PER_TARGET")
 
@@ -637,13 +676,18 @@ local liveText, liveStatus
 -- Statuses for which ReadEruptsLive returned display text.
 local LIVE_HAS_TEXT = { plain = true, ["secret-passthrough"] = true, ["none-yet"] = true }
 
-local function Render(result)
-  lastRendered = result
-  local signal = SIGNAL_TEXT[result.signal] or SIGNAL_TEXT.idle
-  local isNow = type(result.signal) == "string" and result.signal:find("^now%-") ~= nil
-  signalLine:SetText(L[signal[1]])
-  signalLine:SetTextColor(Color(signal[2]))
-  accent:SetVertexColor(Color(signal[2]))
+-- Signal row: the "NOW" band, or one quiet line of text.
+local function ShowSignal(textKey, color, isNow)
+  if isNow then
+    nowWord:SetText(L.SIGNAL_NOW)
+    nowReason:SetText(L[textKey])
+  else
+    signalLine:SetText(L[textKey])
+    signalLine:SetTextColor(Color(color))
+  end
+  signalLine:SetShown(not isNow)
+  nowBand:SetShown(isNow)
+  accent:SetVertexColor(Color(color))
   if isNow then
     if not nowFrame:IsShown() then
       nowFrame:Show()
@@ -652,6 +696,19 @@ local function Render(result)
   elseif nowFrame:IsShown() then
     pulse:Stop()
     nowFrame:Hide()
+  end
+end
+
+local function Render(result)
+  lastRendered = result
+  local signal = SIGNAL_TEXT[result.signal] or SIGNAL_TEXT.idle
+  local isNow = type(result.signal) == "string" and result.signal:find("^now%-") ~= nil
+  if not isNow and next(disabledSites) then
+    -- A part is switched off, so "not ready" may be wrong: say so instead. A
+    -- "NOW" that still arrives comes from a real cast and stays visible.
+    ShowSignal("SIGNAL_STOPPED", COLORS.error, false)
+  else
+    ShowSignal(signal[1], signal[2], isNow)
   end
 
   -- Headline: the expected Blightfall damage. With several enemies the
@@ -753,6 +810,16 @@ local function DiagnosticsText()
   )
 end
 
+-- Errors for /ibt, independent of the log: what failed and what is off.
+local function PrintErrors()
+  for _, e in ipairs(Log.Errors()) do
+    print(addonName .. ": " .. string.format(L.ERROR_FMT, e.count, e.where, e.message))
+  end
+  for site in pairs(disabledSites) do
+    print(addonName .. ": " .. string.format(L.ERROR_SITE_OFF, site))
+  end
+end
+
 -- Soul Reaper and DT expiry share one voice cue. Early plague warnings must
 -- not consume it. The latch belongs to the DT phase and only a new DT resets
 -- it, including when plagues expire, are re-applied or DT is extended. A
@@ -844,8 +911,7 @@ driver:SetScript("OnUpdate", function(self, elapsed)
   if ns.disabledSites.OnUpdate then
     -- Stop updating for good and say so instead of erroring every frame.
     self:SetScript("OnUpdate", nil)
-    signalLine:SetText(L.SIGNAL_STOPPED)
-    signalLine:SetTextColor(0.9, 0.4, 0.4)
+    ShowSignal("SIGNAL_STOPPED", COLORS.error, false)
   end
 end)
 
@@ -1352,6 +1418,7 @@ SlashCmdList.ISIBLIGHTFALL = Guard("Slash", function(message)
   else
     print(addonName .. ": " .. L.HELP)
     print(addonName .. ": " .. DiagnosticsText())
+    PrintErrors()
     if not active and IsUnholy() and not HasBlightfall() then
       print(addonName .. ": " .. L.INACTIVE_NO_TALENT)
     end

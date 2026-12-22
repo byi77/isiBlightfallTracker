@@ -1,7 +1,7 @@
 isiBlightfallTracker
 ====================
 
-Current version: 0.7.11 (2026-11-20).
+Current version: 0.7.12 (2026-12-22).
 
 Unholy Death Knight helper for Blightfall (German client: "Seuchensturz").
 Shows the expected Blightfall damage, tells you when to press it, and keeps
@@ -42,7 +42,7 @@ first of these runs out:
 2. The window
 -------------
   [icon]                     ~1.27M   expected Blightfall damage (big number)
-  NOW: Transformation ends            signal
+  NOW        Transformation ends      signal (filled band in a NOW state)
   Enemies                         12
   Per target                   ~115k
   Dark Transformation            3 s  + bar  time left
@@ -56,7 +56,8 @@ first of these runs out:
   Predicted                    ~390k  last fight: average prediction at press
 
 The number is grey until Blightfall is available and white once you can
-press it. In a "NOW" state the frame pulses. The short voice cue
+press it. In a "NOW" state the signal row turns into a filled band with a
+big "NOW" and the reason, and the frame pulses. The short voice cue
 ("Go! Go!") only plays for the end of Dark Transformation (see below);
 "plagues expiring" and "DT ready soon" show "NOW" without sound.
 
@@ -178,7 +179,7 @@ Options page: Esc > Options > AddOns > isiBlightfallTracker (or /ibt options)
   Log             record a local log (default: off)
 
 Commands:
-  /ibt                 mode, calibration, log and window setting
+  /ibt                 mode, calibration, log and window setting, last errors
   /ibt options         open the options page
   /ibt combat on|off   show the window only in combat (default: off)
   /ibt ready on|off    show the window only while Blightfall is ready
@@ -219,7 +220,8 @@ on the chosen language); on other client languages the window shows
 Built for the 12.x addon restrictions: no combat log, no protected
 actions, all hidden values are only passed to the display or skipped.
 Every handler runs behind an error guard: a failing part is logged and
-switched off instead of showing Lua errors.
+switched off instead of showing Lua errors. The window then says "error:
+type /ibt", and /ibt lists the last errors, also with the log off.
 The real plague time uses the game's own aura display. It is set up out
 of combat only (after a /reload in combat: when combat ends); the addon
 configures it once and never touches it again, because the game locks it
@@ -245,6 +247,7 @@ Verlängerungen, auch wenn beide Seuchen vorher ausgelaufen sind. Das DT-Ende
 hat Vorrang vor einer früheren Seuchenwarnung. Pro DT-Phase ertönt die Ansage
 höchstens einmal, auch nach neu gesetzten Seuchen oder einer nachträglichen
 DT-Verlängerung. Nur eine neue Dunkle Verwandlung setzt die Ansage zurück.
+Bei "JETZT" wird die Signalzeile zu einem hellen Balken mit dem Grund daneben.
 Seuchenwarnung und "DT bald bereit" zeigen "JETZT" ohne Ansage. Endet eine
 DT-Phase außerhalb des Kampfes, kommt beim nächsten Pull keine Ansage.
 Seelenernter zählt nur, wenn Seelenernter und DT beide höchstens 3 Sekunden
@@ -277,7 +280,8 @@ Transparenz, Position zurücksetzen; Log (Standard aus). Beim Ändern der
 Größe bleibt der linke Rand stehen. Ab 50 % Transparenz bekommt die
 Schrift eine Kontur.
 Befehle: /ibt combat an|aus, /ibt bereit an|aus, /ibt log an|aus,
-/ibt sound, /ibt test, /ibt reset.
+/ibt sound, /ibt test, /ibt reset. /ibt allein zeigt den Status und die
+letzten Fehler, auch bei ausgeschaltetem Log.
 
 Seuchensturz verursacht seit dem Hotfix vom 2026-10-07 100 % des
 restlichen Seuchenschadens (vorher 200 %); die Schätzung ist angepasst.

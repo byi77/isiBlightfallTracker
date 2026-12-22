@@ -36,6 +36,7 @@ run "options page, sound, appearance" lua "${T}/test_options.lua" "${ROOT}" "${T
 run "plague time from the aura container" lua "${T}/test_plague_auras.lua" "${ROOT}" "${T}/frame_stub.lua"
 run "error firewall" lua "${T}/sim_faults.lua" "${ROOT}" plain
 
+run "signal band and error report" lua "${T}/test_signal.lua" "${ROOT}" "${T}/frame_stub.lua"
 run "DK migration" lua "${T}/test_dk_migration.lua" "${ROOT}" "${T}/frame_stub.lua"
 run "retained DK helpers" lua "${T}/test_dk_assist.lua" "${ROOT}"
 run "DT cue once per phase" lua "${T}/test_dt_cue.lua" "${ROOT}" plain

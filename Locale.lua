@@ -21,11 +21,12 @@ local enUS = {
   SIGNAL_IDLE = "not ready",
   SIGNAL_NO_PLAGUES = "no plagues",
   SIGNAL_CHARGING = "charging ...",
-  SIGNAL_NOW_DT_ENDING = "NOW: Transformation ends",
-  SIGNAL_NOW_SOUL_REAPER = "NOW: Soul Reaper ends",
-  SIGNAL_NOW_DT_READY = "NOW: Transformation ready",
-  SIGNAL_NOW_PLAGUES_EXPIRING = "NOW: plagues ending",
-  SIGNAL_STOPPED = "error (log)",
+  SIGNAL_NOW = "NOW", -- big word on the highlighted band, the reason next to it
+  SIGNAL_NOW_DT_ENDING = "Transformation ends",
+  SIGNAL_NOW_SOUL_REAPER = "Soul Reaper ends",
+  SIGNAL_NOW_DT_READY = "Transformation ready",
+  SIGNAL_NOW_PLAGUES_EXPIRING = "plagues ending",
+  SIGNAL_STOPPED = "error: type /ibt",
   -- table rows (label left, value right)
   ROW_ENEMIES = "Enemies",
   ROW_PER_TARGET = "Per target",
@@ -47,6 +48,8 @@ local enUS = {
   MODE_ESTIMATE = "estimate",
   MODE_TIMING = "timing only",
   CALIB_NEW = "new",
+  ERROR_FMT = "error (%dx) in %s: %s",
+  ERROR_SITE_OFF = "%s is switched off until the next /reload",
   DROPPED_FMT = " (+%d)",
   SOUND_ON = "voice cue on",
   SOUND_OFF = "voice cue off",
@@ -130,11 +133,12 @@ local deDE = {
   SIGNAL_IDLE = "nicht bereit",
   SIGNAL_NO_PLAGUES = "keine Seuchen",
   SIGNAL_CHARGING = "laden ...",
-  SIGNAL_NOW_DT_ENDING = "JETZT: Verwandlung endet",
-  SIGNAL_NOW_SOUL_REAPER = "JETZT: Seelenernter endet",
-  SIGNAL_NOW_DT_READY = "JETZT: Verwandlung bereit",
-  SIGNAL_NOW_PLAGUES_EXPIRING = "JETZT: Seuchen enden",
-  SIGNAL_STOPPED = "Fehler (Log)",
+  SIGNAL_NOW = "JETZT", -- big word on the highlighted band, the reason next to it
+  SIGNAL_NOW_DT_ENDING = "Verwandlung endet",
+  SIGNAL_NOW_SOUL_REAPER = "Seelenernter endet",
+  SIGNAL_NOW_DT_READY = "Verwandlung bereit",
+  SIGNAL_NOW_PLAGUES_EXPIRING = "Seuchen enden",
+  SIGNAL_STOPPED = "Fehler: /ibt eingeben",
   -- table rows (label left, value right)
   ROW_ENEMIES = "Gegner",
   ROW_PER_TARGET = "Pro Ziel",
@@ -156,6 +160,8 @@ local deDE = {
   MODE_ESTIMATE = "Schätzung",
   MODE_TIMING = "nur Timing",
   CALIB_NEW = "neu",
+  ERROR_FMT = "Fehler (%dx) in %s: %s",
+  ERROR_SITE_OFF = "%s ist bis zum nächsten /reload abgeschaltet",
   DROPPED_FMT = " (+%d)",
   SOUND_ON = "Ansage an",
   SOUND_OFF = "Ansage aus",
@@ -239,10 +245,15 @@ local function Resolve(choice)
 end
 
 -- ns.L is a view of the active table, so a language switch reaches every
--- L.KEY lookup without a reload.
+-- L.KEY lookup without a reload. A key missing in a translation falls back to
+-- English: a nil text would raise and switch the display off.
 ns.L = setmetatable({}, {
   __index = function(_, key)
-    return active[key]
+    local text = active[key]
+    if text == nil then
+      text = enUS[key]
+    end
+    return text
   end,
 })
 

@@ -10,7 +10,13 @@ Works in the open world, dungeons, **Mythic+** and raids. No setup, no typing: i
 
 ---
 
-## What's new in 0.7.10
+## What's new in 0.7.12
+
+- **"NOW" is much easier to see:** the signal line turns into a bright band with a big "NOW" and the reason next to it. This helps most when you play without sound, and for "plagues ending", which has no voice cue.
+- **Errors are no longer silent:** if a part of the addon fails and is switched off, the window says "error: type /ibt" and `/ibt` lists the last errors - also with the log off.
+- **Translations:** a text missing in a translation now falls back to English.
+
+## Previous update: 0.7.10
 
 - **Language note:** the options page now says under the language choice that the window switches at once and the options page itself after a /reload.
 - **Own sounds:** a note under the sound choice explains where to put your own sound files (a SharedMedia addon such as `Interface\AddOns\SharedMedia_MyMedia\sound\`) so they appear in the list.
@@ -68,7 +74,7 @@ Works in the open world, dungeons, **Mythic+** and raids. No setup, no typing: i
 ## Features
 
 - **Expected Blightfall damage** as a big number, for one target and for all enemies in combat
-- **"NOW" signal** when it is time to press, **voice cue** once per Dark Transformation phase
+- **"NOW" signal**, a bright band with the reason, when it is time to press, **voice cue** once per Dark Transformation phase
 - **Real time left of Virulent Plague and Dread Plague** on your target, with bars
 - **Dark Transformation bar** that follows Eternal Agony extensions (+1 s per Death Coil / Epidemic, also Necrotic Coil / Graveyard)
 - **Soul Reaper window** (with the +20 % bonus shown) and the next Dark Transformation
@@ -142,7 +148,7 @@ Own sounds appear in the list once a SharedMedia addon registers them (for examp
 
 | Command | Effect |
 |---|---|
-| `/ibt` | mode, calibration, log and window setting |
+| `/ibt` | mode, calibration, log and window setting, last errors |
 | `/ibt options` | open the options page |
 | `/ibt combat on` / `off` | show the window only in combat (default: off) |
 | `/ibt ready on` / `off` | show the window only while Blightfall is ready (default: off) |
@@ -156,6 +162,7 @@ Drag the window with the left mouse button.
 ## Notes
 
 - The damage estimate reads German and English plague tooltips. On other client languages the window shows *estimate off*; the timing signal and the plague rows still work.
+- If the window shows "error: type /ibt", a part of the addon was switched off after repeated errors. `/ibt` names it; please post that text in the comments.
 - The log is off by default. When switched on it stays on your computer (`WTF\Account\<account>\SavedVariables\isiBlightfallTracker.lua`, last 10 sessions).
 
 ---
@@ -166,7 +173,7 @@ Zeigt den **erwarteten Schaden von Seuchensturz**, gibt mit Signal und Ansage de
 
 **⚠ Test an Trainingspuppen:** Einzelziel funktioniert. **Multitarget an mehreren Puppen ist eingeschränkt**, weil das Spiel nicht alle Puppen als Gegner anzeigt (es wird nur eine Namensplakette gezählt). Gegnerzahl und Alle-Ziele-Wert sind dort zu niedrig. Für Multitarget bitte im **Dungeon** beurteilen, dort werden die Gegner korrekt gezählt.
 
-**Zündsignal:** kurz vor Ende der Dunklen Verwandlung, kurz vor Ende des Seelenernter-Debuffs (mit Talent "Reaping"; bei bis zu 3 Gegnern **oder in jedem Bosskampf**, auch mit Adds; nur wenn DT ebenfalls höchstens 3 Sekunden Restzeit hat, inklusive Verlängerungen), oder bevor die Seuchen auslaufen.
+**Zündsignal** (heller Balken "JETZT" mit dem Grund daneben): kurz vor Ende der Dunklen Verwandlung, kurz vor Ende des Seelenernter-Debuffs (mit Talent "Reaping"; bei bis zu 3 Gegnern **oder in jedem Bosskampf**, auch mit Adds; nur wenn DT ebenfalls höchstens 3 Sekunden Restzeit hat, inklusive Verlängerungen), oder bevor die Seuchen auslaufen.
 
 **Verlässlich:** Bereitschaft, Balken der Dunklen Verwandlung (15 s + 1 s je Todesmantel/Epidemie, auch Nekrotischer Mantel/Friedhof), Restzeit von Virulenter Seuche und Schreckensseuche auf deinem Ziel, Seelenernter-Zeit, Zündsignal, Gegnerzahl im Dungeon (sichtbare Namensplaketten), Ausbrüche nach dem Kampf. **Ungefähr:** Nächste Verwandlung. **Geschätzt** (mit `~`): große Zahl, Pro Ziel, Ist (geschätzt), Vorhersage.
 
@@ -176,4 +183,4 @@ Zeigt den **erwarteten Schaden von Seuchensturz**, gibt mit Signal und Ansage de
 
 **Seuchensturz** verursacht seit dem Hotfix vom 2026-10-07 **100 %** des restlichen Seuchenschadens (vorher 200 %); die Schätzung ist angepasst.
 
-**Befehle:** `/ibt combat an|aus`, `/ibt bereit an|aus`, `/ibt log an|aus`, `/ibt sound`, `/ibt test`, `/ibt reset`.
+**Befehle:** `/ibt combat an|aus`, `/ibt bereit an|aus`, `/ibt log an|aus`, `/ibt sound`, `/ibt test`, `/ibt reset`. `/ibt` allein zeigt den Status und die letzten Fehler.

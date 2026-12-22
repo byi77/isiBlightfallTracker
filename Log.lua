@@ -12,6 +12,11 @@ local MAX_ENTRIES_PER_SESSION = 6000
 
 local session
 
+-- The last few distinct errors, kept in memory with the log off as well, so
+-- /ibt can always name them. Never saved.
+local MAX_ERRORS = 5
+local errors = {}
+
 function ns.IsSecret(value)
   local check = rawget(_G, "issecretvalue")
   if type(check) ~= "function" then
@@ -103,7 +108,31 @@ function Log.DB()
   return _G.isiBlightfallTrackerDB
 end
 
+local function RememberError(fields)
+  local where = tostring(ns.Plain(fields.where))
+  local message = tostring(ns.Plain(fields.message or fields.event))
+  for _, known in ipairs(errors) do
+    if known.where == where and known.message == message then
+      known.count = known.count + 1
+      return
+    end
+  end
+  errors[#errors + 1] = { where = where, message = message, count = 1 }
+  if #errors > MAX_ERRORS then
+    table.remove(errors, 1)
+  end
+end
+
+-- Oldest first: { where, message, count }.
+function Log.Errors()
+  return errors
+end
+
 function Log.Add(kind, fields)
+  -- siteOff only repeats an error that is already remembered.
+  if kind == "error" and fields and not fields.siteOff then
+    RememberError(fields)
+  end
   if not session then
     return
   end

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-22 - Version 0.7.12
+
+### Changed
+- The "NOW" signal is a filled, bright band with a big "NOW" and the reason next to it,
+  instead of a 10 pt line. This matters most for "plagues ending", which has no voice cue.
+  The window is 4 px taller.
+- `/ibt` lists the last errors and every part that was switched off, also with the log off.
+  The window shows "error: type /ibt" when any part is switched off; until now it only did
+  so for the display itself and pointed to a log that is off by default.
+
+### Fixed
+- A text missing in a translation falls back to English instead of switching the display off.
+
+### Tests
+- New test for the signal band and the error report; the locale key test runs on Lua 5.1 too.
+
 ## 2026-11-20 - Version 0.7.11
 
 ### Changed

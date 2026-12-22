@@ -14,12 +14,16 @@ local function width(s, size) return chars(s) * size * 0.58 + 2 end
 local FRAME_WIDTH, PAD, ICON, VALUE = 170, 6, 22, 44
 local INNER = FRAME_WIDTH - 2 * PAD
 local LABEL = INNER - VALUE
+local NOW_WORD = 50
 
 local SLOTS = {
   { "number", INNER - ICON - 5, 21, function() return { "~12.34M", "~888k", "-" } end },
   { "signal", INNER, 10, function(L)
-      return { L.SIGNAL_IDLE, L.SIGNAL_NO_PLAGUES, L.SIGNAL_CHARGING, L.SIGNAL_NOW_DT_ENDING, L.SIGNAL_NOW_SOUL_REAPER,
-        L.SIGNAL_NOW_DT_READY, L.SIGNAL_NOW_PLAGUES_EXPIRING, L.SIGNAL_STOPPED } end },
+      return { L.SIGNAL_IDLE, L.SIGNAL_NO_PLAGUES, L.SIGNAL_CHARGING, L.SIGNAL_STOPPED } end },
+  { "nowword", NOW_WORD, 16, function(L) return { L.SIGNAL_NOW } end },
+  { "reason", INNER - NOW_WORD, 9, function(L)
+      return { L.SIGNAL_NOW_DT_ENDING, L.SIGNAL_NOW_SOUL_REAPER, L.SIGNAL_NOW_DT_READY,
+        L.SIGNAL_NOW_PLAGUES_EXPIRING } end },
   { "label", LABEL, 9, function(L)
       return { L.ROW_ENEMIES, L.ROW_PER_TARGET, L.ESTIMATE_OFF, L.BAR_DT, L.BAR_VP, L.BAR_DP, L.ROW_SOUL_REAPER,
         L.ROW_SOUL_REAPER_BONUS, L.ROW_DT_CD, L.ROW_ERUPTS, L.ROW_REAL, L.ROW_PREDICTED } end },
@@ -40,12 +44,12 @@ for _, tag in ipairs({ "deDE", "enUS" }) do
     end
   end
 end
--- Rows {top, height}.
-local rows = { { -7, 24 }, { -38, 12 }, { -54, 10 }, { -66, 10 }, { -80, 10 }, { -91, 3 }, { -97, 10 }, { -108, 3 },
-  { -114, 10 }, { -125, 3 }, { -133, 10 }, { -147, 1 }, { -153, 10 }, { -165, 10 }, { -177, 10 } }
+-- Rows {top, height}; the second one is the "NOW" band.
+local rows = { { -7, 24 }, { -33, 20 }, { -58, 10 }, { -70, 10 }, { -84, 10 }, { -95, 3 }, { -101, 10 }, { -112, 3 },
+  { -118, 10 }, { -129, 3 }, { -137, 10 }, { -151, 1 }, { -157, 10 }, { -169, 10 }, { -181, 10 } }
 for i = 2, #rows do
   if rows[i][1] > rows[i - 1][1] - rows[i - 1][2] then print("FAIL row overlap at row " .. i); fail = fail + 1 end
 end
-if rows[#rows][1] - rows[#rows][2] < -193 then print("FAIL last row outside frame"); fail = fail + 1 end
+if rows[#rows][1] - rows[#rows][2] < -197 then print("FAIL last row outside frame"); fail = fail + 1 end
 print(fail == 0 and "layout fits" or ("layout FAIL: " .. fail))
 os.exit(fail == 0 and 0 or 1)

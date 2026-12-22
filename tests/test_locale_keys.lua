@@ -11,7 +11,7 @@ assert(loadfile(localePath))("x", ns)
 
 local parts = {}
 for i = 2, #arg do
-  parts[#parts + 1] = io.open(arg[i], "rb"):read("a")
+  parts[#parts + 1] = io.open(arg[i], "rb"):read("*a")
 end
 local src = table.concat(parts, "\n")
 

@@ -3,3 +3,6 @@ package/
 .vscode/
 .claude/
 *.zip
+
+# Local code graph (graphify), generated per machine
+graphify-out/

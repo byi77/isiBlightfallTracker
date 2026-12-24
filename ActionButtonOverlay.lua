@@ -69,11 +69,17 @@ function ActionButtonOverlay.GetActionSpellID(button)
   if type(getActionInfo) ~= "function" then
     return nil
   end
-  local okAction, actionType, actionID = pcall(getActionInfo, actionSlot)
-  if not okAction or addonTable.IsSecret(actionType) or addonTable.IsSecret(actionID) then
+  local okAction, actionType, actionID, subType = pcall(getActionInfo, actionSlot)
+  if
+    not okAction
+    or addonTable.IsSecret(actionType)
+    or addonTable.IsSecret(actionID)
+    or addonTable.IsSecret(subType)
+  then
     return nil
   end
-  if actionType == "spell" then
+  -- A macro that shows a spell already reports the spell ID, not its macro index.
+  if actionType == "spell" or (actionType == "macro" and subType == "spell") then
     return tonumber(actionID)
   end
   if actionType == "macro" and actionID then

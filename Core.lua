@@ -74,11 +74,15 @@ local function IsUnholy()
   if className ~= "DEATHKNIGHT" then
     return false
   end
-  local index = GetSpecialization and GetSpecialization()
-  if not index then
+  -- The globals are only deprecation shims.
+  local api = C_SpecializationInfo or {}
+  local getSpecialization = api.GetSpecialization or GetSpecialization
+  local getSpecializationInfo = api.GetSpecializationInfo or GetSpecializationInfo
+  local index = getSpecialization and getSpecialization()
+  if not index or not getSpecializationInfo then
     return false
   end
-  local specID = GetSpecializationInfo(index)
+  local specID = getSpecializationInfo(index)
   return specID == UNHOLY_SPEC_ID
 end
 

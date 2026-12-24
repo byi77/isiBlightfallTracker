@@ -614,14 +614,12 @@ local function RegisterDkAssistTests(test, Assert, WithGlobals, LoadAddonModules
     })
     globals.GetActionInfo = function(slot)
       if slot == 9 then
-        return "macro", 42
+        return "macro", 1247378, "spell"
       end
       return nil
     end
-    globals.GetMacroSpell = function(macroID)
-      if macroID == 42 then
-        return 1247378
-      end
+    -- Takes a macro index: a spell ID finds nothing.
+    globals.GetMacroSpell = function()
       return nil
     end
 

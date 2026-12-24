@@ -16,8 +16,11 @@ UnitClass = function() return "x", "DEATHKNIGHT" end
 UnitName = function() return "Pinto" end
 GetRealmName = function() return "Malfurion" end
 GetLocale = function() return "enUS" end
-GetSpecialization = function() return 3 end
-GetSpecializationInfo = function() return 252 end
+-- Only the current API, without the deprecated globals.
+C_SpecializationInfo = {
+  GetSpecialization = function() return 3 end,
+  GetSpecializationInfo = function() return 252 end,
+}
 GetInstanceInfo = function() return "World", "none", 0, 0, 0, 0, false, 0 end
 InCombatLockdown = function() return false end
 UnitGUID = function() return "Player-1" end

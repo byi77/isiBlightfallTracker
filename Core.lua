@@ -402,7 +402,7 @@ local WHITE = "Interface\\Buttons\\WHITE8x8"
 local FRAME_WIDTH = 170
 local PAD = 6
 local INNER = FRAME_WIDTH - 2 * PAD
-local VALUE_WIDTH = 44
+local VALUE_WIDTH = 48
 local LABEL_WIDTH = INNER - VALUE_WIDTH
 local ROW = {
   number = -8, -- icon + headline estimate (21 pt, right-aligned)
@@ -533,7 +533,8 @@ end
 local function AdoptValueText(text)
   local path = text:GetFont()
   if path then
-    pcall(text.SetFont, text, path, 9, "OUTLINE")
+    local font, size = ns.FontFor(path, 9)
+    pcall(text.SetFont, text, font, size, "OUTLINE")
   end
   text:SetShadowColor(0, 0, 0, 1)
   text:SetShadowOffset(1, -1)
@@ -604,6 +605,7 @@ local function BandText(size, side, width)
   local path = text:GetFont()
   if path then
     pcall(text.SetFont, text, path, size, "")
+    texts[#texts + 1] = { text = text, path = path, size = size, flags = "", band = true }
   end
   text:SetShadowColor(0, 0, 0, 0)
   text:SetTextColor(Color(COLORS.onNow))
@@ -1056,10 +1058,11 @@ local function ApplyReadability(transparency)
   for _, t in ipairs(texts) do
     if t.path and t.size then
       local flags = t.flags
-      if clear and flags == "" then
+      if clear and flags == "" and not t.band then
         flags = "OUTLINE"
       end
-      pcall(t.text.SetFont, t.text, t.path, t.size, flags)
+      local font, size = ns.FontFor(t.path, t.size, t.hasWan)
+      pcall(t.text.SetFont, t.text, font, size, flags)
     end
   end
   for _, row in ipairs(labelledRows) do
@@ -1110,11 +1113,17 @@ end
 -- Give the four damage rows and the headline space for e.g. ~1252.53万.
 -- Aura timers keep their original width and are never touched here.
 local damageRows = { perTargetRow, eruptsRow, realRow, predictedRow }
+do
+  local amounts = { [estimateLine] = true }
+  for _, row in ipairs(damageRows) do amounts[row.value] = true end
+  for _, t in ipairs(texts) do t.hasWan = amounts[t.text] end
+end
 
 -- Refresh text and number format on login or when either option changes.
 local function ApplyLanguage()
   ns.SetLanguage(ns.Settings.Get("language"))
   local extra = ns.Settings.Get("damageInWan") and 30 or 0
+  ApplyReadability(ns.Settings.Get("bgTransparency"))
   frame:SetSize(FRAME_WIDTH + extra, FRAME_HEIGHT)
   estimateLine:SetWidth(INNER - ICON_SIZE - 5 + extra)
   signalLine:SetWidth(INNER + extra)
@@ -1381,7 +1390,11 @@ local function OnEvent(_, event, ...)
     lastSample = 0
     Model.ResetCalibration()
     SelfTest("combat-start")
-    if reduceWork then return end
+    if reduceWork then
+      -- One read per pull: flask, food or raid buffs fire no event here.
+      Model.SampleTooltips()
+      return
+    end
     -- The combat restriction is still "activating" at PLAYER_REGEN_DISABLED;
     -- a second probe shows what is secret once it is fully active.
     local probedCombat = combatIndex
@@ -1411,7 +1424,7 @@ local function OnEvent(_, event, ...)
       blightfallPredicted = math.floor(calibration.blightfallPredicted),
       blightfallCasts = calibration.blightfallCasts,
     })
-    lastSplit = nil
+    if calibration.blightfallCasts > 0 then lastSplit = nil end
     local snapshot = {
       combat = combatIndex,
       vpExpected = calibration.vpExpected,

@@ -253,7 +253,7 @@ local function Exercise(reduced)
   fire("UNIT_SPELLCAST_SUCCEEDED", "player", "two", 1271967)
   check(addon.Model.calibration.blightfallPredicted > 0, "cached estimate taken before consumption")
   if reduced then
-    check(reads == 0 and meter == 0, "no automatic combat tooltip or meter reads")
+    check(reads == 2 and meter == 0, "one pair of descriptions at the pull, no meter reads")
   else
     check(reads > 2 and meter > 0, "default retains live tooltip and meter reads")
   end
@@ -262,10 +262,18 @@ local function Exercise(reduced)
   fire("PLAYER_REGEN_ENABLED")
   advance(2)
   if reduced then
-    check(meter == 1 and reads == 2, "one deferred meter read and one pair of descriptions")
+    check(meter == 1 and reads == 4, "one deferred meter read and one pair of descriptions")
     check(next(addon.disabledSites) == nil, "no disabled sites")
   end
   return estimate
 end
 check(Exercise(true) == Exercise(false), "identical predictions for unchanged tooltip values")
+
+-- A flask before the pull changes the tooltip without any event.
+do
+  local addon, _, fire = Boot({ reduceCombatWork = true })
+  C_Spell.GetSpellDescription = function() return "im Verlauf von 18 Sek. 15.000 Schattenschaden." end
+  fire("PLAYER_REGEN_DISABLED")
+  check(addon.Model.state.vpTotal == 15000, "reduced work reads the tooltips once at the pull")
+end
 os.exit(fail == 0 and 0 or 1)

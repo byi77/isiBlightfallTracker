@@ -251,7 +251,8 @@ local function DefaultCreateGhoulReminderFrame(parent, getDB, getL)
   text:SetPoint("CENTER", frame, "CENTER", 0, 0)
   text:SetTextColor(1, 0.16, 0.16, 1)
   text:SetText((getL() or {})[GHOUL_TEXT_KEY] or "SUMMON GHOUL")
-  text:SetFont("Fonts\\FRIZQT__.TTF", GHOUL_REMINDER_FONT_SIZE, "OUTLINE")
+  local path = type(text.GetFont) == "function" and text:GetFont() or "Fonts\\FRIZQT__.TTF"
+  text:SetFont(addonTable.FontFor(path, GHOUL_REMINDER_FONT_SIZE), GHOUL_REMINDER_FONT_SIZE, "OUTLINE")
   frame.text = text
 
   ApplyGhoulReminderPosition(frame, parent, getDB)

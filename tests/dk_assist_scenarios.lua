@@ -629,7 +629,11 @@ local function RegisterDkAssistTests(test, Assert, WithGlobals, LoadAddonModules
       end
       locked = true
       helper.Prepare()
-      Assert.Equal(#overlays, 0, "no creation in combat")
+      Assert.Equal(#overlays, 3, "a mid-fight reload prepares the crosses once")
+      for _, overlay in ipairs(overlays) do
+        local parent = overlay.parent
+        Assert.True(parent == native or parent == custom or parent == putrefy, "cross belongs to its button")
+      end
       locked = false
       helper.Prepare()
       locked = true

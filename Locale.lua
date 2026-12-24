@@ -295,7 +295,7 @@ local zhCN = {
   SOUND_OFF = "语音提示已关闭",
   SELFTEST_FMT = "自检完成，疫病说明解析结果为 %s / %s",
   SELFTEST_NOLOG = "日志未开启，输入 /ibt log on 开始记录",
-  HELP = "/ibt options  ·  /ibt combat on|off  ·  /ibt ready on|off  ·  /ibt log on|off  ·  /ibt sound  ·  /ibt test  ·  /ibt reset · 原作者 mematiWoW · ty666 汉化与适配 · 免费分享，请勿二次倒卖。",
+  HELP = "/ibt options  ·  /ibt combat on|off  ·  /ibt ready on|off  ·  /ibt log on|off  ·  /ibt sound  ·  /ibt test  ·  /ibt reset",
   LOG_ON = "日志已开启（新会话，/reload 或退出角色时保存）",
   LOG_OFF = "日志已关闭",
   COMBAT_ONLY_ON = "仅在战斗中显示窗口",
@@ -405,6 +405,18 @@ if zh then
   zh.CROSS_ADDON = "仅第三方动作条"
   zh.OPT_REDUCE_WORK = "减少战斗中查询"
   zh.OPT_REDUCE_WORK_TIP = "下次进战起复用技能说明，脱战后再读取伤害统计。估算可能无法反映临时增益。"
+end
+
+-- Chinese glyphs need the font Blizzard ships for them. It draws smaller than
+-- Friz Quadrata, so small texts get 2 px more (Blizzard does the same).
+-- hasWan: a damage amount that may end in the Chinese unit.
+local CHINESE_FONT = "Fonts\\ARKai_T.ttf"
+function ns.FontFor(path, size, hasWan)
+  local chinese = active == zhCN or (hasWan and ns.Settings.Get("damageInWan"))
+  if chinese or path:lower():find("arkai", 1, true) then
+    return chinese and CHINESE_FONT or path, size <= 16 and size + 2 or size
+  end
+  return path, size
 end
 
 ns.SetLanguage("auto")

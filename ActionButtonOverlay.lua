@@ -61,7 +61,7 @@ local function available(button, rendering)
   local shown = button:IsVisible()
   if ns.IsSecret(shown) or (rendering and not shown) then return false end
   -- Retail YActionBar leaves the native buttons shown at alpha zero.
-  -- Our independent overlay does not inherit that alpha. Test at display
+  -- A cross there would be invisible, so skip the button. Test at display
   -- time so a bar that fades in for combat can still be prepared earlier.
   if rendering then
     local getAlpha = button.GetEffectiveAlpha or button.GetAlpha
@@ -81,7 +81,8 @@ local function key(id)
   return id
 end
 
--- Out-of-combat only. Do not parent to, hook or write the secure button.
+-- Child of the button, so it hides and fades with its bar. Never hook or
+-- write the secure button.
 local created, prepared = {}, nil
 local function AttachCross(overlay)
   if overlay._ibtActionCrossH then
@@ -113,7 +114,7 @@ local function UpdateCross(overlay)
 end
 
 local function makeCross(button)
-  local overlay = CreateFrame("Frame", nil, UIParent)
+  local overlay = CreateFrame("Frame", nil, button)
   overlay:Hide()
   if overlay.EnableMouse then overlay:EnableMouse(false) end
   overlay:SetFrameStrata("HIGH")
@@ -138,7 +139,8 @@ local function inspect(button, info, soul, putrefy)
 end
 
 function Overlay.Prepare()
-  if InCombatLockdown and InCombatLockdown() then return end
+  -- In combat only the first run (after a mid-fight reload).
+  if prepared and InCombatLockdown and InCombatLockdown() then return end
   prepared = {}
   local soul = ns.Settings.Get("vipDkSoulReaperWarningEnabled")
   local putrefy = ns.Settings.Get("vipDkPutrefyWarningEnabled")

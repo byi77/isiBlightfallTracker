@@ -28,6 +28,7 @@ run "model" lua "${T}/test_model.lua" "${ROOT}"
 run "live erupt reader" lua "${T}/test_live.lua" "${ROOT}" "${T}/frame_stub.lua"
 run "locale tables" lua "${T}/test_locale.lua" "${ROOT}"
 run "locale keys used" lua "${T}/test_locale_keys.lua" "${ROOT}/Locale.lua" "${ROOT}/Core.lua" "${ROOT}/PlagueAuras.lua" "${ROOT}/Options.lua" "${ROOT}/Sound.lua" "${ROOT}/DkAssist.lua"
+run "fonts per language" lua "${T}/test_fonts.lua" "${ROOT}"
 run "layout widths" lua "${T}/test_layout.lua" "${ROOT}"
 run "full simulation (readable)" lua "${T}/sim_full.lua" "${ROOT}" plain
 run "full simulation (M+ secrets)" lua "${T}/sim_full.lua" "${ROOT}" secret

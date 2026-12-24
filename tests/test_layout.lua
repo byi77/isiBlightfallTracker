@@ -15,10 +15,18 @@ local function width(s, size)
   return ((chars(s) - wide) * 0.58 + wide) * size + 2
 end
 
-local FRAME_WIDTH, PAD, ICON, VALUE = 170, 6, 22, 44
+local FRAME_WIDTH, PAD, ICON, VALUE = 170, 6, 22, 48
 local INNER = FRAME_WIDTH - 2 * PAD
 local LABEL = INNER - VALUE
 local NOW_WORD = 50
+
+ns.Settings = { Get = function() return false end }
+-- Chinese texts are drawn in the larger size of ns.FontFor.
+local function sized(tag, size)
+  ns.SetLanguage(tag)
+  local _, value = ns.FontFor("Fonts/FRIZQT__.TTF", size)
+  return value
+end
 
 local SLOTS = {
   { "wan", VALUE + 30, 9, function() return { "~252.53万", "~12345.67万" } end },
@@ -43,7 +51,7 @@ for _, tag in ipairs({ "deDE", "enUS", "zhCN" }) do
   local L = ns.LOCALE_TABLES[tag]
   for _, slot in ipairs(SLOTS) do
     for _, s in ipairs(slot[4](L)) do
-      local w = width(s, slot[3])
+      local w = width(s, sized(tag, slot[3]))
       local ok = w <= slot[2]
       if not ok then fail = fail + 1 end
       print(("%s %-5s %-7s %5.0f/%3d px  %s"):format(ok and "OK  " or "FAIL", tag, slot[1], w, slot[2], s))

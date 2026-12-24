@@ -606,6 +606,75 @@ local function RegisterDkAssistTests(test, Assert, WithGlobals, LoadAddonModules
     end)
   end)
 
+  test("Only one cross per spell, with per-spell fallback and explicit bar choices", function()
+    local native = BuildVisibleActionButton(343294)
+    local custom = BuildVisibleActionButton(448229)
+    local putrefy = BuildVisibleActionButton(1247378)
+    local alpha, locked = 1, false
+    custom.GetEffectiveAlpha = function() return alpha end
+    local globals, _, overlays = BuildDefaultGlobals({
+      vipDkSoulReaperWarningEnabled = true, vipDkPutrefyWarningEnabled = true,
+    }, {
+      ActionButton1 = native, ActionButton2 = putrefy,
+      YUI_YActionBar_Action_main_Button1 = custom,
+    })
+    globals.InCombatLockdown = function() return locked end
+    WithGlobals(globals, function()
+      local addon = LoadAddonModules()
+      local helper = addon.ActionButtonOverlay
+      local function find(id)
+        local result = helper.ScanButtonsForSpellID(helper.GetActionSpellID, id)
+        Assert.True(#result <= 1, "no duplicate crosses")
+        return result[1]
+      end
+      locked = true
+      helper.Prepare()
+      Assert.Equal(#overlays, 0, "no creation in combat")
+      locked = false
+      helper.Prepare()
+      locked = true
+      Assert.True(find(343294) == custom, "visible addon wins for Soul Reaper")
+      Assert.True(find(1247378) == putrefy, "native fallback independent for Putrefy")
+      alpha = 0
+      Assert.True(find(343294) == native, "transparent addon is skipped")
+      native.GetEffectiveAlpha = function() return 0 end
+      Assert.True(find(343294) == nil, "transparent native is skipped too")
+      alpha = 1
+      native.GetEffectiveAlpha = function() return 1 end
+      locked = false
+      addon.Settings.Set("crossBars", "native")
+      helper.Prepare()
+      Assert.True(find(343294) == native, "native only")
+      addon.Settings.Set("crossBars", "addon")
+      helper.Prepare()
+      Assert.True(find(343294) == custom and find(1247378) == nil, "addon only")
+      custom.IsForbidden = function() return true end
+      Assert.True(find(343294) == nil, "forbidden button is ignored")
+      Assert.Equal(#overlays, 3, "preparation reuses existing frames")
+    end)
+  end)
+
+  test("EllesmereUI and macro spell IDs work without reading secret results", function()
+    local eab = BuildVisibleActionButton(nil, 180)
+    local secret = {}
+    local globals = BuildDefaultGlobals({ vipDkSoulReaperWarningEnabled = true }, { EABButton180 = eab })
+    globals.issecretvalue = function(v) return v == secret end
+    globals.GetActionInfo = function() return "macro", 7 end
+    globals.GetMacroSpell = function() return "Soul Reaper", 343294 end
+    WithGlobals(globals, function()
+      local helper = LoadAddonModules().ActionButtonOverlay
+      helper.Prepare()
+      local function find() return helper.ScanButtonsForSpellID(helper.GetActionSpellID, 343294)[1] end
+      Assert.True(find() == eab, "macro returns name and spell ID")
+      GetActionInfo = function() return "macro", 448229, "spell" end
+      Assert.True(find() == eab, "spell subtype macro")
+      GetActionInfo = function() return "macro", 343294, secret end
+      Assert.True(find() == nil, "secret subtype skipped")
+      GetActionInfo = function() return "spell", 12345 end
+      Assert.True(find() == nil, "stale button after slot swap")
+    end)
+  end)
+
   test("DkAssist default spell resolver supports macro action buttons", function()
     local globals, scheduled, overlays = BuildDefaultGlobals({
       vipDkPutrefyWarningEnabled = true,

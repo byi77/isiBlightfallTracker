@@ -5,6 +5,11 @@ local _, ns = ...
 
 local enUS = {
   OPT_SECTION_DK = "Death Knight helpers",
+  OPT_CROSS_BARS = "Warning cross location",
+  OPT_CROSS_BARS_TIP = "Show one cross per spell. Automatic prefers a visible addon button and falls back to Blizzard. Changes apply outside combat.",
+  CROSS_AUTO = "Automatic",
+  CROSS_NATIVE = "Blizzard bars only",
+  CROSS_ADDON = "Addon bars only",
   OPT_DK_SOUL_REAPER = "Soul Reaper button cross",
   OPT_DK_SOUL_REAPER_TIP = "Shows a red cross for 7 seconds after Dark Transformation and during the last 7 seconds before its next cooldown ends.",
   OPT_DK_PUTREFY = "Putrefy button cross",
@@ -79,6 +84,8 @@ local enUS = {
   CHANNEL_MUSIC = "Music",
   -- options page
   OPT_SECTION_GENERAL = "General",
+  OPT_REDUCE_WORK = "Reduce work in combat",
+  OPT_REDUCE_WORK_TIP = "Use cached spell descriptions and defer meter reads until after combat. Estimates may miss temporary buffs. Takes effect on the next pull.",
   OPT_LANGUAGE = "Language",
   OPT_LANGUAGE_TIP = "Language of the window and the chat messages. The options page itself switches after the next /reload.",
   OPT_LANGUAGE_NOTE = "The window switches at once; this options page needs a /reload to switch language.",
@@ -119,6 +126,11 @@ local enUS = {
 
 local deDE = {
   OPT_SECTION_DK = "Todesritter-Hilfen",
+  OPT_CROSS_BARS = "Position der Warnkreuze",
+  OPT_CROSS_BARS_TIP = "Ein Kreuz pro Zauber. Automatisch bevorzugt sichtbare Addon-Tasten und nutzt sonst Blizzard-Tasten. Änderungen gelten außerhalb des Kampfes.",
+  CROSS_AUTO = "Automatisch",
+  CROSS_NATIVE = "Nur Blizzard-Leisten",
+  CROSS_ADDON = "Nur Addon-Leisten",
   OPT_DK_SOUL_REAPER = "Kreuz auf Seelenernter",
   OPT_DK_SOUL_REAPER_TIP = "Zeigt ein rotes Kreuz für 7 Sekunden nach Dunkler Verwandlung und in den letzten 7 Sekunden vor ihrer nächsten Bereitschaft.",
   OPT_DK_PUTREFY = "Kreuz auf Putrefy",
@@ -193,6 +205,8 @@ local deDE = {
   CHANNEL_MUSIC = "Musik",
   -- options page
   OPT_SECTION_GENERAL = "Allgemein",
+  OPT_REDUCE_WORK = "Weniger Abfragen im Kampf",
+  OPT_REDUCE_WORK_TIP = "Nutzt gespeicherte Zaubertexte und liest die Schadensanzeige erst nach dem Kampf. Temporäre Verstärkungen können fehlen. Gilt ab dem nächsten Kampf.",
   OPT_LANGUAGE = "Sprache",
   OPT_LANGUAGE_TIP = "Sprache des Fensters und der Chatmeldungen. Die Einstellungsseite selbst wechselt nach dem nächsten /reload.",
   OPT_LANGUAGE_NOTE = "Das Fenster wechselt sofort; diese Einstellungsseite braucht für den Sprachwechsel ein /reload.",
@@ -379,6 +393,18 @@ function ns.SetLanguage(choice)
   active = ns.LOCALE_TABLES[tag]
   ns.languageTag = tag
   return tag
+end
+
+-- The zhCN table is provided by the independent localization change.
+local zh = ns.LOCALE_TABLES.zhCN
+if zh then
+  zh.OPT_CROSS_BARS = "红叉显示位置"
+  zh.OPT_CROSS_BARS_TIP = "每个技能只标一个按钮。自动优先选可见的第三方按钮，找不到时用原生按钮。脱战生效。"
+  zh.CROSS_AUTO = "自动"
+  zh.CROSS_NATIVE = "仅原生动作条"
+  zh.CROSS_ADDON = "仅第三方动作条"
+  zh.OPT_REDUCE_WORK = "减少战斗中查询"
+  zh.OPT_REDUCE_WORK_TIP = "下次进战起复用技能说明，脱战后再读取伤害统计。估算可能无法反映临时增益。"
 end
 
 ns.SetLanguage("auto")

@@ -499,10 +499,14 @@ function DkAssist.CreateController(opts)
     end
   end
 
-  function controller.Refresh()
+  function controller.RefreshWarnings()
     if soulOpening or soulCooldown or putrefyCooldown then
       RenderWarning()
     end
+  end
+
+  function controller.Refresh()
+    controller.RefreshWarnings()
     controller.ApplyGhoulReminder()
   end
 
@@ -609,6 +613,7 @@ function DkAssist.Initialize()
   end
   addonTable.InitializeDkAssist()
   initialized = true
+  addonTable.ActionButtonOverlay.Prepare()
 end
 
 function DkAssist.Refresh()
@@ -618,6 +623,7 @@ function DkAssist.Refresh()
 end
 
 function DkAssist.RefreshSettings()
+  addonTable.ActionButtonOverlay.Prepare()
   addonTable.RefreshDkAssistSettings()
 end
 
@@ -630,6 +636,21 @@ function DkAssist.ShowWarningPreview()
   return controllerInstance.ShowWarningPreview() == true
 end
 
+-- Page changes can send one event per slot. Rebuild once outside combat.
+local refreshPending = false
+local function QueueRefresh()
+  if refreshPending then return end
+  if not (addonTable.Settings.Get("vipDkSoulReaperWarningEnabled")
+    or addonTable.Settings.Get("vipDkPutrefyWarningEnabled")) then return end
+  refreshPending = true
+  DefaultTimerAfter(0.15, function()
+    refreshPending = false
+    if not DefaultIsInCombat() then addonTable.ActionButtonOverlay.Prepare() end
+    -- Only revalidate prepared buttons in combat. No creation or re-anchoring.
+    controllerInstance.RefreshWarnings()
+  end)
+end
+
 function DkAssist.HandleEvent(event, ...)
   if not controllerInstance then
     return
@@ -638,10 +659,15 @@ function DkAssist.HandleEvent(event, ...)
     controllerInstance.HandleUnitSpellcastSucceeded(...)
   elseif event == "PLAYER_REGEN_ENABLED" then
     controllerInstance.HandlePlayerRegenEnabled()
+    if initialized then QueueRefresh() end
+  elseif event == "ACTIONBAR_SLOT_CHANGED" or event == "ACTIONBAR_PAGE_CHANGED" then
+    QueueRefresh()
   elseif event == "PLAYER_SPECIALIZATION_CHANGED" then
     controllerInstance.Stop()
+    if initialized then addonTable.ActionButtonOverlay.Prepare() end
     controllerInstance.ApplyGhoulReminder()
   elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" or event == "UNIT_PET" then
     controllerInstance.ApplyGhoulReminder()
+    if initialized and event == "PLAYER_ENTERING_WORLD" then QueueRefresh() end
   end
 end

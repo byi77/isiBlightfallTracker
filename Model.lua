@@ -439,12 +439,28 @@ local function ReadDescription(spellID)
   return text
 end
 
+-- Only retain successful, public descriptions. A failed read must clear
+-- the estimate even if the previous sample was good.
+local parsed = {}
+local function ParseSample(id, text)
+  if ns.IsSecret(text) then return nil, nil, "secret" end
+  local previous = parsed[id]
+  if previous and type(text) == "string" and text == previous.text then
+    return previous.total, previous.duration, "ok"
+  end
+  local total, duration, reason = Model.ParsePlagueDescription(text)
+  if reason == "ok" then
+    parsed[id] = { text = text, total = total, duration = duration }
+  end
+  return total, duration, reason
+end
+
 -- Refreshes the live per-plague totals. Returns a log-ready table.
 function Model.SampleTooltips()
   local vpText = ReadDescription(SPELL.VIRULENT_PLAGUE)
   local dpText = ReadDescription(SPELL.DREAD_PLAGUE)
-  local vpTotal, vpDuration, vpReason = Model.ParsePlagueDescription(vpText)
-  local dpTotal, dpDuration, dpReason = Model.ParsePlagueDescription(dpText)
+  local vpTotal, vpDuration, vpReason = ParseSample(SPELL.VIRULENT_PLAGUE, vpText)
+  local dpTotal, dpDuration, dpReason = ParseSample(SPELL.DREAD_PLAGUE, dpText)
 
   if vpReason == "ok" and dpReason == "ok" then
     state.vpTotal = vpTotal
@@ -575,6 +591,7 @@ function Model.ResetCalibration()
   calibration.strikeCasts = 0
   calibration.blightfallPredicted = 0
   calibration.blightfallCasts = 0
+  calibration.missingPrediction = false
 end
 
 -- Blightfall shares its damage-meter rows (Virulent/Dread Plague Erupt,
@@ -616,6 +633,7 @@ end
 
 -- prediction: the headline estimate shown when Blightfall was pressed.
 function Model.NoteBlightfallCast(prediction)
+  if prediction == nil then calibration.missingPrediction = true end
   calibration.blightfallCasts = calibration.blightfallCasts + 1
   calibration.blightfallPredicted = calibration.blightfallPredicted + (prediction or 0)
 end
@@ -700,6 +718,47 @@ function Model.Accumulate(elapsed, now)
   end
 end
 
+local nameplates, knownPlate, present = {}, {}, {}
+local trackPlates, seeded = false, false
+local enemyCache = {}
+local emptyDiag = { plates = 0, attackableAlive = 0, secretReads = 0 }
+for index = 1, 40 do
+  local token = "nameplate" .. index
+  nameplates[index], knownPlate[token] = token, true
+end
+
+-- Seed once after activation/world entry, then let the nameplate manager
+-- maintain the list. Only the status of present units needs to be polled.
+function Model.TrackNameplates(enabled)
+  trackPlates, seeded = enabled, false
+  enemyCache.at, enemyCache.count, enemyCache.diag = nil, nil, nil
+end
+function Model.NoteNameplate(token, added)
+  if not trackPlates or not seeded then return end
+  if ns.IsSecret(token) or type(token) ~= "string" then
+    seeded = false
+  elseif knownPlate[token] then
+    present[token] = added or nil
+  end
+end
+
+local function ReadNameplate(unit)
+  local exists = UnitExists(unit)
+  if ns.IsSecret(exists) then
+    return nil
+  end
+  if not exists then
+    return false
+  end
+  local attackable = UnitCanAttack("player", unit)
+  local dead = UnitIsDead(unit)
+  local inCombat = UnitAffectingCombat(unit)
+  if ns.IsSecret(attackable) or ns.IsSecret(dead) or ns.IsSecret(inCombat) then
+    return nil
+  end
+  return true, attackable and not dead, inCombat
+end
+
 -- Counts attackable, living enemies in combat that have a nameplate. This is
 -- an upper bound for the number of Virulent Plague targets: which enemies
 -- actually carry the plague is secret.
@@ -707,22 +766,18 @@ end
 -- reads) so the log shows why the count is what it is.
 function Model.CountEngagedEnemies()
   local count, plates, attackableAlive, secretReads = 0, 0, 0, 0
-  for index = 1, 40 do
-    local unit = "nameplate" .. index
-    local ok, exists, attackable, dead, inCombat = pcall(function()
-      return UnitExists(unit), UnitCanAttack("player", unit), UnitIsDead(unit), UnitAffectingCombat(unit)
-    end)
-    if ok then
-      if
-        ns.IsSecret(exists)
-        or ns.IsSecret(attackable)
-        or ns.IsSecret(dead)
-        or ns.IsSecret(inCombat)
-      then
+  local full = not trackPlates or not seeded
+  for _, unit in ipairs(nameplates) do
+    if full or present[unit] then
+      local ok, exists, eligible, inCombat = pcall(ReadNameplate, unit)
+      if full and trackPlates then
+        present[unit] = not ok or exists ~= false
+      end
+      if not ok or exists == nil then
         secretReads = secretReads + 1
       elseif exists then
         plates = plates + 1
-        if attackable and not dead then
+        if eligible then
           attackableAlive = attackableAlive + 1
           if inCombat then
             count = count + 1
@@ -731,14 +786,14 @@ function Model.CountEngagedEnemies()
       end
     end
   end
+  seeded = trackPlates
   return count, { plates = plates, attackableAlive = attackableAlive, secretReads = secretReads }
 end
 
 local ENEMY_SCAN_INTERVAL = 0.5
-local enemyCache = {}
 
 -- Snapshot of everything the display and the log need.
-function Model.Evaluate(now)
+function Model.Evaluate(now, cachedOnly)
   local remVP = Remaining(state.vpExpires, now)
   local remDP = Remaining(state.dpExpires, now)
   local result = {
@@ -747,12 +802,12 @@ function Model.Evaluate(now)
     remDP = remDP,
     tooltipStatus = state.tooltipStatus,
   }
-  -- Scanning 40 nameplates every render is wasteful; refresh twice a second.
-  if not enemyCache.at or now - enemyCache.at >= ENEMY_SCAN_INTERVAL or now < enemyCache.at then
+  -- A cast snapshot can reuse the last count but still evaluates timers at now.
+  if not cachedOnly and (not enemyCache.at or now - enemyCache.at >= ENEMY_SCAN_INTERVAL or now < enemyCache.at) then
     enemyCache.count, enemyCache.diag = Model.CountEngagedEnemies()
     enemyCache.at = now
   end
-  result.enemies, result.enemyDiag = enemyCache.count, enemyCache.diag
+  result.enemies, result.enemyDiag = enemyCache.count or 0, enemyCache.diag or emptyDiag
 
   local dpDuration = state.dpDuration or state.duration
   if state.tooltipStatus == "ok" and state.duration and state.duration > 0 and dpDuration and dpDuration > 0 then

@@ -67,6 +67,12 @@ ns.DkAssist.HandleEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
 for _, timer in ipairs(timers) do check(timer.canceled == true, "spec refresh invalidates pending warning timers") end
 check(next(ns.disabledSites) == nil, "integrated migration triggers no disabled handler")
 
+local scheduledBefore = #timers
+for _ = 1, 40 do events.scripts.OnEvent(events, "ACTIONBAR_SLOT_CHANGED", 1) end
+events.scripts.OnEvent(events, "ACTIONBAR_PAGE_CHANGED")
+check(#timers == scheduledBefore + 1, "a burst of slot and page changes schedules a single refresh")
+timers[#timers].callback()
+
 -- Masked cooldown and charge structs never enter comparisons or arithmetic.
 local secret = {}
 issecretvalue = function(value) return value == secret end

@@ -1,143 +1,88 @@
-local _, addonTable = ...
-addonTable = addonTable or {}
+local _, ns = ...
+local Overlay = {}
+ns.ActionButtonOverlay = Overlay
 
-local ActionButtonOverlay = {}
-addonTable.ActionButtonOverlay = ActionButtonOverlay
-
-local BUTTON_NAMES = {}
-do
-  for i = 1, 12 do
-    BUTTON_NAMES[#BUTTON_NAMES + 1] = "ActionButton" .. i
-    BUTTON_NAMES[#BUTTON_NAMES + 1] = "MultiBarBottomLeftButton" .. i
-    BUTTON_NAMES[#BUTTON_NAMES + 1] = "MultiBarBottomRightButton" .. i
-    BUTTON_NAMES[#BUTTON_NAMES + 1] = "MultiBarRightButton" .. i
-    BUTTON_NAMES[#BUTTON_NAMES + 1] = "MultiBarLeftButton" .. i
-    BUTTON_NAMES[#BUTTON_NAMES + 1] = "MultiBar5Button" .. i
-    BUTTON_NAMES[#BUTTON_NAMES + 1] = "MultiBar6Button" .. i
-    BUTTON_NAMES[#BUTTON_NAMES + 1] = "MultiBar7Button" .. i
-  end
-  for i = 1, 180 do
-    BUTTON_NAMES[#BUTTON_NAMES + 1] = "BT4Button" .. i
+-- Only inspect known action bars. A cooldown-viewer icon is not an action.
+local names = {}
+local function add(name, native)
+  names[#names + 1] = { name = name, source = native and "native" or "addon" }
+end
+for i = 1, 12 do
+  for _, prefix in ipairs({ "Action", "MultiBarBottomLeft", "MultiBarBottomRight",
+    "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7" }) do
+    add(prefix .. "Button" .. i, true)
   end
   for bar = 1, 10 do
-    for button = 1, 12 do
-      BUTTON_NAMES[#BUTTON_NAMES + 1] = "ElvUI_Bar" .. bar .. "Button" .. button
+    add("ElvUI_Bar" .. bar .. "Button" .. i)
+    if bar <= 8 then
+      local id = bar == 1 and "main" or "bar" .. bar
+      add("YUI_YActionBar_Action_" .. id .. "_Button" .. i)
     end
   end
-  for i = 1, 168 do
-    BUTTON_NAMES[#BUTTON_NAMES + 1] = "DominosActionButton" .. i
+end
+for i = 1, 180 do
+  add("BT4Button" .. i)
+  add("EABButton" .. i)
+  if i <= 168 then add("DominosActionButton" .. i) end
+end
+
+local function number(v)
+  if not ns.IsSecret(v) and type(v) == "number" and v > 0 then return v end
+end
+local function read(button, method, ...)
+  if type(method) == "function" then
+    local ok, v = pcall(method, button, ...)
+    if ok then return number(v) end
   end
 end
 
-function ActionButtonOverlay.GetActionSpellID(button)
-  if type(button) ~= "table" then
-    return nil
+function Overlay.GetActionSpellID(button)
+  if ns.IsSecret(button) or type(button) ~= "table" then return nil end
+  local id = read(button, button.GetSpellId) or read(button, button.GetSpellID)
+  if id then return id end
+  local slot = read(button, button.GetAction) or read(button, button.GetAttribute, "action")
+    or number(ns.ReadDkField(button, "_state_action")) or number(ns.ReadDkField(button, "action"))
+  if not slot or type(GetActionInfo) ~= "function" then return nil end
+  local ok, kind, action, sub = pcall(GetActionInfo, slot)
+  if not ok or ns.IsSecret(kind) or not number(action) or ns.IsSecret(sub) then return end
+  if kind == "spell" or (kind == "macro" and sub == "spell") then return action end
+  if kind == "macro" and type(GetMacroSpell) == "function" then
+    local found, first, second = pcall(GetMacroSpell, action)
+    if found then return number(first) or number(second) end
   end
-  if type(button.GetSpellId) == "function" then
-    local ok, spellID = pcall(button.GetSpellId, button)
-    if ok and not addonTable.IsSecret(spellID) and type(spellID) == "number" then
-      return tonumber(spellID)
-    end
-  end
-
-  local actionSlot
-  if type(button.GetAction) == "function" then
-    local ok, action = pcall(button.GetAction, button)
-    if ok and not addonTable.IsSecret(action) and type(action) == "number" then
-      actionSlot = action
-    end
-  end
-  if not actionSlot and type(button.GetAttribute) == "function" then
-    local ok, action = pcall(button.GetAttribute, button, "action")
-    if ok and not addonTable.IsSecret(action) and type(action) == "number" then
-      actionSlot = action
-    end
-  end
-  local stateAction = addonTable.ReadDkField(button, "_state_action")
-  if not actionSlot and type(stateAction) == "number" then
-    actionSlot = stateAction
-  end
-  local plainAction = addonTable.ReadDkField(button, "action")
-  if not actionSlot and type(plainAction) == "number" then
-    actionSlot = plainAction
-  end
-  if not actionSlot then
-    return nil
-  end
-
-  local getActionInfo = rawget(_G, "GetActionInfo")
-  if type(getActionInfo) ~= "function" then
-    return nil
-  end
-  local okAction, actionType, actionID, subType = pcall(getActionInfo, actionSlot)
-  if
-    not okAction
-    or addonTable.IsSecret(actionType)
-    or addonTable.IsSecret(actionID)
-    or addonTable.IsSecret(subType)
-  then
-    return nil
-  end
-  -- A macro that shows a spell already reports the spell ID, not its macro index.
-  if actionType == "spell" or (actionType == "macro" and subType == "spell") then
-    return tonumber(actionID)
-  end
-  if actionType == "macro" and actionID then
-    local getMacroSpell = rawget(_G, "GetMacroSpell")
-    if type(getMacroSpell) ~= "function" then
-      return nil
-    end
-    local okMacro, macroSpellID = pcall(getMacroSpell, actionID)
-    if okMacro and not addonTable.IsSecret(macroSpellID) then
-      return tonumber(macroSpellID)
-    end
-  end
-  return nil
 end
 
-function ActionButtonOverlay.ScanButtonsForSpellID(getActionSpellID, targetSpellID)
-  local buttons = {}
-  for _, name in ipairs(BUTTON_NAMES) do
-    local button = rawget(_G, name)
-    if type(button) == "table" and type(button.IsVisible) == "function" and button:IsVisible() then
-      local width, height = 0, 0
-      if type(button.GetSize) == "function" then
-        width, height = button:GetSize()
-      end
-      if (tonumber(width) or 0) > 1 and (tonumber(height) or 0) > 1 then
-        local spellID = getActionSpellID(button)
-        if spellID == targetSpellID then
-          buttons[#buttons + 1] = button
-        end
-      end
+local function available(button, rendering)
+  if type(button.IsForbidden) == "function" then
+    local forbidden = button:IsForbidden()
+    if ns.IsSecret(forbidden) or forbidden then return false end
+  end
+  if type(button.IsVisible) ~= "function" then return false end
+  local shown = button:IsVisible()
+  if ns.IsSecret(shown) or (rendering and not shown) then return false end
+  -- Retail YActionBar leaves the native buttons shown at alpha zero.
+  -- Our independent overlay does not inherit that alpha. Test at display
+  -- time so a bar that fades in for combat can still be prepared earlier.
+  if rendering then
+    local getAlpha = button.GetEffectiveAlpha or button.GetAlpha
+    if type(getAlpha) == "function" then
+      local alpha = getAlpha(button)
+      if ns.IsSecret(alpha) or type(alpha) ~= "number" or alpha <= 0.01 then return false end
     end
   end
-  return buttons
+  if type(button.GetSize) ~= "function" then return false end
+  local w, h = button:GetSize()
+  return number(w) and number(h) and w > 1 and h > 1
 end
 
-function ActionButtonOverlay.ScanButtonsForSpellIDs(getActionSpellID, targetSpellIDs)
-  local buttons = {}
-  if type(targetSpellIDs) ~= "table" then
-    return buttons
-  end
-  for _, name in ipairs(BUTTON_NAMES) do
-    local button = rawget(_G, name)
-    if type(button) == "table" and type(button.IsVisible) == "function" and button:IsVisible() then
-      local width, height = 0, 0
-      if type(button.GetSize) == "function" then
-        width, height = button:GetSize()
-      end
-      if (tonumber(width) or 0) > 1 and (tonumber(height) or 0) > 1 then
-        local spellID = getActionSpellID(button)
-        if spellID and targetSpellIDs[spellID] == true then
-          buttons[#buttons + 1] = button
-        end
-      end
-    end
-  end
-  return buttons
+local function key(id)
+  -- Soul Reaper may be resolved to its override on the action bar.
+  if id == 448229 then return 343294 end
+  return id
 end
 
+-- Out-of-combat only. Do not parent to, hook or write the secure button.
+local created, prepared = {}, nil
 local function AttachCross(overlay)
   if overlay._ibtActionCrossH then
     return
@@ -167,20 +112,92 @@ local function UpdateCross(overlay)
   v:SetWidth(math.max(2, (tonumber(width) or 0) * 0.24))
 end
 
-function ActionButtonOverlay.CreateCrossOverlay(button)
-  local createFrame = rawget(_G, "CreateFrame")
-  if type(createFrame) ~= "function" then
-    return nil
-  end
-  local overlay = createFrame("Frame", nil, button)
+local function makeCross(button)
+  local overlay = CreateFrame("Frame", nil, UIParent)
+  overlay:Hide()
+  if overlay.EnableMouse then overlay:EnableMouse(false) end
   overlay:SetFrameStrata("HIGH")
   overlay:SetAllPoints(button)
   if type(button.GetFrameLevel) == "function" and type(overlay.SetFrameLevel) == "function" then
-    overlay:SetFrameLevel((button:GetFrameLevel() or 0) + 10)
+    local level = number(button:GetFrameLevel())
+    if level then overlay:SetFrameLevel(level + 10) end
   end
-  overlay._targetFrame = button
   AttachCross(overlay)
   UpdateCross(overlay)
-  overlay:Hide()
   return overlay
+end
+
+local function inspect(button, info, soul, putrefy)
+  if not available(button) then return end
+  local id = key(Overlay.GetActionSpellID(button))
+  if (soul and id == 343294) or (putrefy and id == 1247378) then
+    local frame = created[button] or makeCross(button)
+    created[button] = frame
+    prepared[#prepared + 1] = { button = button, id = id, source = info.source }
+  end
+end
+
+function Overlay.Prepare()
+  if InCombatLockdown and InCombatLockdown() then return end
+  prepared = {}
+  local soul = ns.Settings.Get("vipDkSoulReaperWarningEnabled")
+  local putrefy = ns.Settings.Get("vipDkPutrefyWarningEnabled")
+  if not (soul or putrefy) then return end
+  local mode = ns.Settings.Get("crossBars")
+  for _, info in ipairs(names) do
+    if mode == "auto" or mode == info.source then
+      local button = rawget(_G, info.name)
+      if type(button) == "table" and not ns.IsSecret(button) then
+        pcall(inspect, button, info, soul, putrefy)
+      end
+    end
+  end
+end
+
+function Overlay.CreateCrossOverlay(button)
+  return created[button]
+end
+
+local function matches(button, getID, expected)
+  if not available(button, true) then return false end
+  local id = getID(button)
+  return not ns.IsSecret(id) and key(id) == expected
+end
+-- Prefer the first visible custom button in stable discovery order. Fallback
+-- is per spell so a custom Soul Reaper does not suppress a native Putrefy.
+local function pick(getID, id)
+  local mode = ns.Settings.Get("crossBars")
+  if not prepared then
+    Overlay.Prepare()
+    if not prepared then return end
+  end
+  local fallback
+  for _, info in ipairs(prepared) do
+    if info.id == id and (mode == "auto" or mode == info.source) then
+      local ok, match = pcall(matches, info.button, getID, id)
+      if ok and match then
+        if info.source == "addon" or mode == "native" then return info end
+        fallback = fallback or info
+      end
+    end
+  end
+  return fallback
+end
+
+function Overlay.ScanButtonsForSpellID(getID, id)
+  local info = pick(getID, key(id))
+  return info and { info.button } or {}
+end
+
+function Overlay.ScanButtonsForSpellIDs(getID, ids)
+  local buttons, seen = {}, {}
+  if type(ids) ~= "table" then return buttons end
+  for id, enabled in pairs(ids) do
+    if enabled == true and not seen[key(id)] then
+      local info = pick(getID, key(id))
+      if info then buttons[#buttons + 1] = info.button end
+      seen[key(id)] = true
+    end
+  end
+  return buttons
 end

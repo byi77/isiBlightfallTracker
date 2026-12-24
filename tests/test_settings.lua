@@ -215,4 +215,57 @@ Fire8("UNIT_SPELLCAST_SUCCEEDED", "player", "c5", 1233448) -- new Dark Transform
 Run(14)
 check(plays == 2, "a new Dark Transformation window cues again")
 Fire8("PLAYER_REGEN_ENABLED")
+-- A fixed 12-second pull. Count actual client calls, not elapsed CPU time.
+local function Exercise(reduced)
+  local addon, _, fire = Boot({ reduceCombatWork = reduced })
+  local tick = Driver()
+  local t, reads, meter, plates = 2500, 0, 0, 0
+  local after = {}
+  GetTime = function() return t end
+  C_Timer.After = function(delay, fn) after[#after + 1] = { at = t + delay, run = fn } end
+  local function advance(seconds)
+    for _ = 1, seconds * 4 do
+      t = t + 0.25
+      for i = #after, 1, -1 do
+        if after[i].at <= t then table.remove(after, i).run() end
+      end
+      tick.scripts.OnUpdate(tick, 0.25)
+    end
+  end
+  C_Spell.GetSpellDescription = function()
+    reads = reads + 1
+    return "10,000 Shadow damage over 18 sec."
+  end
+  UnitExists = function(unit)
+    if unit:match("^nameplate") then plates = plates + 1 end
+    return false
+  end
+  C_DamageMeter = { GetCombatSessionSourceFromType = function()
+    meter = meter + 1
+    return { combatSpells = { { spellID = 1241167, totalAmount = 45000 } } }
+  end }
+  fire("PLAYER_REGEN_DISABLED")
+  fire("UNIT_SPELLCAST_SUCCEEDED", "player", "one", 77575)
+  advance(1)
+  check(plates == 40, "one initial nameplate scan")
+  advance(11)
+  check(plates == 40, "empty slots are not polled repeatedly")
+  fire("UNIT_SPELLCAST_SUCCEEDED", "player", "two", 1271967)
+  check(addon.Model.calibration.blightfallPredicted > 0, "cached estimate taken before consumption")
+  if reduced then
+    check(reads == 0 and meter == 0, "no automatic combat tooltip or meter reads")
+  else
+    check(reads > 2 and meter > 0, "default retains live tooltip and meter reads")
+  end
+  io.write(("pull reduced=%s descriptions=%d meter=%d plates=%d\n"):format(tostring(reduced), reads, meter, plates))
+  local estimate = addon.Model.calibration.blightfallPredicted
+  fire("PLAYER_REGEN_ENABLED")
+  advance(2)
+  if reduced then
+    check(meter == 1 and reads == 2, "one deferred meter read and one pair of descriptions")
+    check(next(addon.disabledSites) == nil, "no disabled sites")
+  end
+  return estimate
+end
+check(Exercise(true) == Exercise(false), "identical predictions for unchanged tooltip values")
 os.exit(fail == 0 and 0 or 1)

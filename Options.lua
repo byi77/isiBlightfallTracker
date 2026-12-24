@@ -108,8 +108,20 @@ function Options.Register()
     return container:GetData()
   end, L.OPT_LANGUAGE_TIP)
   AddNote(api, layout, L.OPT_LANGUAGE_NOTE)
+  api.CreateCheckbox(category,
+    Proxy(api, VarType.Boolean, "reduceCombatWork", L.OPT_REDUCE_WORK),
+    L.OPT_REDUCE_WORK_TIP)
 
   AddHeader(layout, L.OPT_SECTION_DK)
+  api.CreateDropdown(category,
+    Proxy(api, VarType.String, "crossBars", L.OPT_CROSS_BARS, ns.DkAssist.RefreshSettings),
+    function()
+      local container = api.CreateControlTextContainer()
+      container:Add("auto", L.CROSS_AUTO)
+      container:Add("native", L.CROSS_NATIVE)
+      container:Add("addon", L.CROSS_ADDON)
+      return container:GetData()
+    end, L.OPT_CROSS_BARS_TIP)
   for _, item in ipairs({
     { "vipDkSoulReaperWarningEnabled", "OPT_DK_SOUL_REAPER", "OPT_DK_SOUL_REAPER_TIP" },
     { "vipDkPutrefyWarningEnabled", "OPT_DK_PUTREFY", "OPT_DK_PUTREFY_TIP" },

@@ -13,6 +13,8 @@ local DEFAULTS = {
   vipDkApocalypseHorseSoundMuted = false,
   vipDkGhoulReminderEnabled = false,
   language = "auto", -- "auto" follows the game client
+  crossBars = "auto",
+  reduceCombatWork = false,
   soundEnabled = true,
   soundChoice = "gogo",
   soundChannel = "Master",
@@ -47,6 +49,8 @@ local VALIDATORS = {
   language = function(v)
     return VALID_LANGUAGE[v] == true
   end,
+  crossBars = function(v) return v == "auto" or v == "native" or v == "addon" end,
+  reduceCombatWork = function(v) return type(v) == "boolean" end,
   soundEnabled = function(v)
     return type(v) == "boolean"
   end,

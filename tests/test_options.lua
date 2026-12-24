@@ -118,6 +118,17 @@ check(REGISTERED[V("soundEnabled")].get() == true and REGISTERED[V("soundChannel
 check(display.scale == 1.0 and math.abs(display.bgAlpha - 0.7) < 1e-9 and display.borderAlpha == 1 and display.mouseEnabled == true,
   "default appearance: scale 1, background 70 % opaque, border on, movable")
 
+check(REGISTERED[V("reduceCombatWork")].get() == false, "combat optimizations are opt-in")
+REGISTERED[V("reduceCombatWork")].set(true)
+check(ns.Settings.Get("reduceCombatWork") and not ns.Settings.Set("reduceCombatWork", 1), "only accept a boolean")
+
+local bars = REGISTERED[V("crossBars")]
+check(bars.kind == "dropdown" and bars.get() == "auto" and #bars.options() == 3, "warning bar choices")
+bars.set("addon")
+bars.set("invalid")
+check(bars.get() == "addon", "invalid bar setting is ignored")
+bars.set("auto")
+
 -- Sound dropdown: own cue, 4 built-in sounds, shared-media sounds (without "None").
 local choices = REGISTERED[V("soundChoice")].options()
 local values = {}

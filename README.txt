@@ -162,6 +162,15 @@ Options page: Esc > Options > AddOns > isiBlightfallTracker (or /ibt options)
                   Existing isiLive choices and ghoul position are imported
                   once when isiLive is loaded; all four helpers are disabled
                   in isiLive. On a fresh install these options default to off.
+  Warning crosses One visible button per spell. Automatic prefers an addon
+                  bar (Bartender4, ElvUI, Dominos, YUI or EllesmereUI).
+                  You can also restrict warnings to Blizzard or addon bars.
+                  Buttons are prepared outside combat. After a mid-fight
+                  reload the crosses return when combat ends.
+  Reduce work     Optional, off by default. From the next pull, use cached
+                  spell descriptions and read the meter after combat.
+                  Temporary buffs may be missed. A reload during a fight
+                  can leave the estimate unavailable until combat ends.
   Voice cue       on/off, sound, sound channel, "Play sound" test button
     Sound:        the voice "Go! Go!" (default), built-in game sounds
                   (raid warning, ready check, alarm clock, boss whisper),

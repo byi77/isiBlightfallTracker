@@ -270,3 +270,49 @@ M.NoteEruptCast(1277016, 301)
 M.NoteEruptCast(390220, 301)
 check(M.calibration.strikeEruptExpected == 0 and M.calibration.strikeCasts == 0, "Putrefy sub-spells add no erupt")
 check(ns.TRACKED_SPELLS[1277016] and ns.TRACKED_SPELLS[390220], "Putrefy sub-spells are still logged")
+
+-- Nameplate events update membership. Re-read attackability and combat
+-- status even when a unit stays on screen. Unavailable events use full scans.
+local present = { nameplate1 = true }
+local probes, fighting = 0, true
+UnitExists = function(unit) probes = probes + 1; return present[unit] end
+UnitCanAttack = function() return true end
+UnitIsDead = function() return false end
+UnitAffectingCombat = function() return fighting end
+M.TrackNameplates(true)
+check(M.CountEngagedEnemies() == 1 and probes == 40, "seed all slots")
+present.nameplate2 = true
+M.NoteNameplate("nameplate2", true)
+check(M.CountEngagedEnemies() == 2 and probes == 42, "recheck only present units")
+fighting = false
+check(M.CountEngagedEnemies() == 0, "present unit can stop fighting")
+fighting = true
+present.nameplate1 = nil
+M.NoteNameplate("nameplate1", false)
+check(M.CountEngagedEnemies() == 1 and probes == 45, "removed unit no longer polled")
+present.nameplate3 = true
+local unknown = {}
+issecretvalue = function(v) return v == unknown end
+M.NoteNameplate(unknown, true)
+check(M.CountEngagedEnemies() == 2 and probes == 85, "unknown token forces a reseed")
+M.TrackNameplates(false)
+present.nameplate4 = true
+check(M.CountEngagedEnemies() == 3 and probes == 125, "fallback scan without events")
+
+local description = "1,500 Shadow damage over 18 sec."
+local parse, calls = M.ParsePlagueDescription, 0
+M.ParsePlagueDescription = function(text) calls = calls + 1; return parse(text) end
+C_Spell.GetSpellDescription = function() return description end
+M.SampleTooltips()
+M.SampleTooltips()
+check(calls == 2, "unchanged descriptions parsed once per disease")
+description = unknown
+M.SampleTooltips()
+check(M.state.vpTotal == nil and M.state.tooltipStatus == "secret", "no cached estimate after a restricted read")
+description = "2,500 Shadow damage over 18 sec."
+M.SampleTooltips()
+check(M.state.vpTotal == 2500 and calls == 4, "new description invalidates cached amount")
+M.ResetCalibration()
+M.NoteBlightfallCast(nil)
+M.NoteBlightfallCast(100)
+check(M.calibration.missingPrediction, "a missing prediction invalidates the comparison")

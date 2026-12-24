@@ -11,6 +11,8 @@ local UI_INTERVAL = 0.1
 
 local active = false
 local inCombat = false
+-- Latch for the full pull so its sampling and meter policy stay consistent.
+local reduceWork = false
 local lastSignal
 local lastSample = 0
 local combatIndex = 0
@@ -149,6 +151,12 @@ end
 -- Self-test: records what the client allows right now -------------------------
 
 local function SelfTest(reason)
+  local hasReaping = Model.RefreshTalents()
+  if inCombat and reduceWork and reason ~= "manual" then
+    return
+  end
+  local tooltip = Model.SampleTooltips()
+  if not Log.IsEnabled() then return tooltip end
   local secrecy = {}
   local secrets = rawget(_G, "C_Secrets")
   if type(secrets) == "table" then
@@ -170,8 +178,6 @@ local function SelfTest(reason)
     override = ns.Plain(SafeCall(C_Spell.GetOverrideSpell, SPELL.DARK_TRANSFORMATION))
   end
 
-  local tooltip = Model.SampleTooltips()
-  local hasReaping = Model.RefreshTalents()
   local hasBlightburst = Model.HasBlightburstTalent()
   local hasBlightfall = Model.HasBlightfallTalent()
   Log.Add("selftest", {
@@ -197,6 +203,7 @@ local readDamageMeterGuarded -- forward declaration, used by the retry timer
 local ERUPT_SPELLS = { [1241167] = true, [1241171] = true } -- Virulent / Dread Plague (Erupt)
 -- Result of the last post-combat split, shown in the window.
 local lastSplit
+local lastEruptTotal
 
 -- Live erupt total from the built-in damage meter. Returns display text and a
 -- status. In combat the amounts are secret: they are never compared or added,
@@ -289,7 +296,7 @@ local function ReadDamageMeter(attempt, snapshot)
   end
   -- Secret check first: a boolean test on a secret value is not allowed.
   if ns.IsSecret(spells) or type(spells) ~= "table" then
-    if attempt < 6 then
+    if attempt < (snapshot and snapshot.reduceWork and 2 or 6) then
       C_Timer.After(2, function()
         readDamageMeterGuarded(attempt + 1, snapshot)
       end)
@@ -299,7 +306,7 @@ local function ReadDamageMeter(attempt, snapshot)
     return
   end
 
-  local rows, masked = {}, 0
+  local rows, masked = Log.IsEnabled() and {} or nil, 0
   local actualVP, actualDP
   local eruptTotal = 0
   local readOk = pcall(function()
@@ -308,7 +315,7 @@ local function ReadDamageMeter(attempt, snapshot)
       if ns.IsSecret(id) or ns.IsSecret(amount) then
         masked = masked + 1
       else
-        table.insert(rows, { id = id, name = SpellName(id), amount = amount })
+        if rows then table.insert(rows, { id = id, name = SpellName(id), amount = amount }) end
         if id == SPELL.VIRULENT_PLAGUE then
           actualVP = (actualVP or 0) + amount
         elseif id == SPELL.DREAD_PLAGUE then
@@ -322,7 +329,8 @@ local function ReadDamageMeter(attempt, snapshot)
   -- Blightfall's share of the erupt rows = total minus the modelled strike
   -- erupts. Average per cast, compared with the average prediction.
   local complete = readOk and snapshot and masked == 0 and not snapshot.partial
-  if complete and (snapshot.blightfallCasts or 0) > 0 then
+  if complete then lastEruptTotal = eruptTotal end
+  if complete and not snapshot.missingPrediction and (snapshot.blightfallCasts or 0) > 0 then
     local derived = math.max(0, eruptTotal - snapshot.strikeEruptExpected)
     lastSplit = {
       casts = snapshot.blightfallCasts,
@@ -658,14 +666,24 @@ local function Seconds(value)
   return string.format(L.SECONDS_FMT, math.ceil(value))
 end
 
+-- Cache only text produced locally. The meter's passthrough strings are
+-- written directly and never compared, indexed or stored here.
+local displayed = {}
+local function SetPlainText(font, text)
+  if displayed[font] ~= text then
+    font:SetText(text)
+    displayed[font] = text
+  end
+end
+
 local function SetBar(bar, left, total)
   if left and left > 0 and total and total > 0 then
     bar:SetMinMaxValues(0, total)
     bar:SetValue(math.min(left, total))
-    bar.valueText:SetText(Seconds(left))
+    SetPlainText(bar.valueText, Seconds(left))
   else
     bar:SetValue(0)
-    bar.valueText:SetText("-")
+    SetPlainText(bar.valueText, "-")
   end
 end
 
@@ -679,10 +697,10 @@ local LIVE_HAS_TEXT = { plain = true, ["secret-passthrough"] = true, ["none-yet"
 -- Signal row: the "NOW" band, or one quiet line of text.
 local function ShowSignal(textKey, color, isNow)
   if isNow then
-    nowWord:SetText(L.SIGNAL_NOW)
-    nowReason:SetText(L[textKey])
+    SetPlainText(nowWord, L.SIGNAL_NOW)
+    SetPlainText(nowReason, L[textKey])
   else
-    signalLine:SetText(L[textKey])
+    SetPlainText(signalLine, L[textKey])
     signalLine:SetTextColor(Color(color))
   end
   signalLine:SetShown(not isNow)
@@ -701,6 +719,7 @@ end
 
 local function Render(result)
   lastRendered = result
+  if not frame:IsShown() then return end
   local signal = SIGNAL_TEXT[result.signal] or SIGNAL_TEXT.idle
   local isNow = type(result.signal) == "string" and result.signal:find("^now%-") ~= nil
   if not isNow and next(disabledSites) then
@@ -718,18 +737,18 @@ local function Render(result)
     local multi = result.enemies > 1
     local headline = multi and result.estimateAll or result.estimateSingle
     local hasValue = headline > 0
-    estimateLine:SetText(hasValue and ("~" .. FormatAmount(headline)) or "-")
+    SetPlainText(estimateLine, hasValue and ("~" .. FormatAmount(headline)) or "-")
     -- Only bright once Blightfall is actually available (after DT).
     estimateLine:SetTextColor(Color(result.ready and COLORS.number or COLORS.numberInactive))
-    enemiesRow.label:SetText(L.ROW_ENEMIES)
-    enemiesRow.value:SetText(tostring(math.max(result.enemies, 1)))
-    perTargetRow.value:SetText(hasValue and ("~" .. FormatAmount(result.estimateSingle)) or "-")
+    SetPlainText(enemiesRow.label, L.ROW_ENEMIES)
+    SetPlainText(enemiesRow.value, tostring(math.max(result.enemies, 1)))
+    SetPlainText(perTargetRow.value, hasValue and ("~" .. FormatAmount(result.estimateSingle)) or "-")
   else
-    estimateLine:SetText("-")
+    SetPlainText(estimateLine, "-")
     estimateLine:SetTextColor(Color(COLORS.numberInactive))
-    enemiesRow.label:SetText(L.ESTIMATE_OFF)
-    enemiesRow.value:SetText("")
-    perTargetRow.value:SetText("-")
+    SetPlainText(enemiesRow.label, L.ESTIMATE_OFF)
+    SetPlainText(enemiesRow.value, "")
+    SetPlainText(perTargetRow.value, "-")
   end
 
   SetBar(dtBar, result.dtLeft, result.dtTotal)
@@ -739,9 +758,9 @@ local function Render(result)
   local Auras = ns.PlagueAuras
   if Auras and Auras.ShowsTarget() then
     vpBar:SetValue(0)
-    vpBar.valueText:SetText("")
+    SetPlainText(vpBar.valueText, "")
     dpBar:SetValue(0)
-    dpBar.valueText:SetText("")
+    SetPlainText(dpBar.valueText, "")
   else
     local vpDuration = result.plagueDuration or 0
     local dpDuration = result.dpDuration or vpDuration
@@ -752,25 +771,31 @@ local function Render(result)
   -- One status row: while the Soul Reaper debuff runs (and adds 20 % to the
   -- estimate) show that, otherwise the Dark Transformation cooldown.
   if result.soulReaperLeft > 0 then
-    timingRow.label:SetText(result.soulReaperBonus and L.ROW_SOUL_REAPER_BONUS or L.ROW_SOUL_REAPER)
-    timingRow.value:SetText(Seconds(result.soulReaperLeft))
+    SetPlainText(timingRow.label, result.soulReaperBonus and L.ROW_SOUL_REAPER_BONUS or L.ROW_SOUL_REAPER)
+    SetPlainText(timingRow.value, Seconds(result.soulReaperLeft))
     timingRow.label:SetTextColor(Color(COLORS.now))
     timingRow.value:SetTextColor(Color(COLORS.now))
   elseif result.dtReadyIn then
-    timingRow.label:SetText(L.ROW_DT_CD)
-    timingRow.value:SetText(
+    SetPlainText(timingRow.label, L.ROW_DT_CD)
+    SetPlainText(timingRow.value,
       result.dtReadyIn > 0 and Seconds(result.dtReadyIn) or L.VALUE_READY
     )
     timingRow.label:SetTextColor(Color(COLORS.muted))
     timingRow.value:SetTextColor(Color(COLORS.title))
   else
-    timingRow.label:SetText("")
-    timingRow.value:SetText("")
+    SetPlainText(timingRow.label, "")
+    SetPlainText(timingRow.value, "")
   end
 
   -- Erupt total. liveText may be a secret string: decide on the (always plain)
   -- status, never test or compare the value itself.
-  if LIVE_HAS_TEXT[liveStatus] then
+  if reduceWork then
+    if inCombat then
+      eruptsRow.value:SetText(L.VALUE_LOCKED)
+    else
+      eruptsRow.value:SetText(lastEruptTotal and ("~" .. FormatAmount(lastEruptTotal)) or "-")
+    end
+  elseif LIVE_HAS_TEXT[liveStatus] then
     eruptsRow.value:SetText(liveText)
   elseif inCombat then
     -- Verified at the dummy (2026-10-01): the meter's spell IDs are secret in
@@ -783,11 +808,11 @@ local function Render(result)
   -- Last combat: Blightfall's derived share per cast (an estimate: other
   -- erupt sources are modelled, not measured) vs the average prediction.
   if lastSplit then
-    realRow.value:SetText("~" .. FormatAmount(lastSplit.actualPerCast))
-    predictedRow.value:SetText("~" .. FormatAmount(lastSplit.predictedPerCast))
+    SetPlainText(realRow.value, "~" .. FormatAmount(lastSplit.actualPerCast))
+    SetPlainText(predictedRow.value, "~" .. FormatAmount(lastSplit.predictedPerCast))
   else
-    realRow.value:SetText("-")
-    predictedRow.value:SetText("-")
+    SetPlainText(realRow.value, "-")
+    SetPlainText(predictedRow.value, "-")
   end
 end
 
@@ -851,10 +876,17 @@ local function OnUpdate(_, elapsed)
   end
   elapsedSinceRender = 0
 
-  if inCombat and now - lastSample >= SAMPLE_INTERVAL then
+  local tooltip
+  if reduceWork and not inCombat and Model.state.tooltipStatus ~= "ok" and now - lastSample >= SAMPLE_INTERVAL then
+    -- Spell data may still be loading after login or a mid-combat reload.
     lastSample = now
-    local tooltip = Model.SampleTooltips()
-    local result = Model.Evaluate(now)
+    Model.SampleTooltips()
+  elseif inCombat and not reduceWork and now - lastSample >= SAMPLE_INTERVAL then
+    lastSample = now
+    tooltip = Model.SampleTooltips()
+  end
+  local result = Model.Evaluate(now)
+  if tooltip and Log.IsEnabled() then
     Log.Add("sample", {
       combat = combatIndex,
       vpTotal = tooltip.vpTotal,
@@ -872,7 +904,6 @@ local function OnUpdate(_, elapsed)
     })
   end
 
-  local result = Model.Evaluate(now)
   if inCombat and result.enemies > Model.calibration.maxEnemies then
     Model.calibration.maxEnemies = result.enemies
   end
@@ -885,7 +916,7 @@ local function OnUpdate(_, elapsed)
   if inCombat and result.cueSignal then
     PlayGoSound(result.cueSignal)
   end
-  if now - lastLiveRead >= LIVE_READ_INTERVAL then
+  if not reduceWork and now - lastLiveRead >= LIVE_READ_INTERVAL then
     lastLiveRead = now
     local status
     liveText, status = ReadEruptsLive()
@@ -1070,7 +1101,7 @@ end
 local function ApplyLanguage()
   ns.SetLanguage(ns.Settings.Get("language"))
   for _, row in ipairs(labelledRows) do
-    row.label:SetText(L[row.labelKey])
+    SetPlainText(row.label, L[row.labelKey])
   end
   if lastRendered then
     Render(lastRendered)
@@ -1112,12 +1143,14 @@ local function UpdateActivation(reason)
   -- every activation, since the spec may only be known after PLAYER_LOGIN.
   if active and not inCombat and InCombatLockdown() then
     inCombat = true
+    reduceWork = ns.Settings.Get("reduceCombatWork")
     partialCombat = true
     combatIndex = combatIndex + 1
     Model.ResetCalibration()
   end
   UpdateVisibility()
   if active then
+    if not inCombat then reduceWork = ns.Settings.Get("reduceCombatWork") end
     SelfTest("activation")
   end
 end
@@ -1127,12 +1160,18 @@ end
 local events = CreateFrame("Frame")
 
 local function SafeRegister(eventName)
-  local ok = pcall(events.RegisterEvent, events, eventName)
-  if not ok then
+  local ok, registered = pcall(events.RegisterEvent, events, eventName)
+  if not ok or registered == false then
     Log.Add("error", { where = "RegisterEvent", event = eventName })
   end
+  return ok and registered ~= false
 end
 
+local added = SafeRegister("NAME_PLATE_UNIT_ADDED")
+local removed = SafeRegister("NAME_PLATE_UNIT_REMOVED")
+local trackPlates = added and removed
+Model.TrackNameplates(trackPlates)
+SafeRegister("PLAYER_EQUIPMENT_CHANGED")
 SafeRegister("PLAYER_LOGIN")
 SafeRegister("PLAYER_ENTERING_WORLD")
 SafeRegister("PLAYER_REGEN_DISABLED")
@@ -1143,6 +1182,8 @@ SafeRegister("CHALLENGE_MODE_START")
 SafeRegister("CHALLENGE_MODE_COMPLETED")
 SafeRegister("ADDON_RESTRICTION_STATE_CHANGED")
 SafeRegister("PLAYER_TARGET_CHANGED")
+SafeRegister("ACTIONBAR_SLOT_CHANGED")
+SafeRegister("ACTIONBAR_PAGE_CHANGED")
 SafeRegister("TRAIT_CONFIG_UPDATED")
 SafeRegister("PLAYER_TALENT_UPDATE")
 -- Unit events for the player only (PLAYER_SPECIALIZATION_CHANGED also fires
@@ -1169,8 +1210,8 @@ local function OnPlayerCast(spellID)
   -- this is the prediction that the damage-meter readout is compared against.
   local before
   if spellID == SPELL.BLIGHTFALL then
-    Model.SampleTooltips()
-    before = Model.Evaluate(now)
+    if not reduceWork then Model.SampleTooltips() end
+    before = Model.Evaluate(now, reduceWork)
   end
 
   if inCombat then
@@ -1195,7 +1236,7 @@ local function OnPlayerCast(spellID)
   if inCombat then
     Model.NoteCastForCalibration(spellID)
   end
-  if inCombat or tracked then
+  if Log.IsEnabled() and (inCombat or tracked) then
     local entry = {
       spellID = spellID,
       name = SpellName(spellID),
@@ -1220,8 +1261,24 @@ local dkAssistEvent = Guard("DkAssist", function(event, ...)
 end)
 
 local function OnEvent(_, event, ...)
+  if event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
+    local unit = ...
+    Model.NoteNameplate(unit, event == "NAME_PLATE_UNIT_ADDED")
+    return
+  end
+  if event == "PLAYER_EQUIPMENT_CHANGED" then
+    if active and not inCombat and ns.Settings.Get("reduceCombatWork") then Model.SampleTooltips() end
+    return
+  end
+  if event == "PLAYER_ENTERING_WORLD" then
+    Model.TrackNameplates(trackPlates)
+    if active and not inCombat and ns.Settings.Get("reduceCombatWork") then
+      Model.SampleTooltips()
+    end
+  end
   if event ~= "PLAYER_LOGIN" then
     dkAssistEvent(event, ...)
+    if event == "ACTIONBAR_SLOT_CHANGED" or event == "ACTIONBAR_PAGE_CHANGED" then return end
   end
   if event == "PLAYER_LOGIN" then
     Log.InitDB()
@@ -1260,6 +1317,7 @@ local function OnEvent(_, event, ...)
   if event == "TRAIT_CONFIG_UPDATED" or event == "PLAYER_TALENT_UPDATE" then
     blightfallCastSeen = false
     UpdateActivation(event)
+    if active and not inCombat and ns.Settings.Get("reduceCombatWork") then Model.SampleTooltips() end
     return
   end
   if event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_SPECIALIZATION_CHANGED" then
@@ -1288,6 +1346,8 @@ local function OnEvent(_, event, ...)
     OnPlayerCast(spellID)
   elseif event == "PLAYER_REGEN_DISABLED" then
     inCombat = true
+    reduceWork = ns.Settings.Get("reduceCombatWork")
+    liveText, liveStatus, lastEruptTotal = nil, nil, nil
     partialCombat = false
     -- A DT phase that ended out of combat does not cue at the next pull.
     local dtEndsAt = Model.state.dtEndsAt
@@ -1299,6 +1359,7 @@ local function OnEvent(_, event, ...)
     lastSample = 0
     Model.ResetCalibration()
     SelfTest("combat-start")
+    if reduceWork then return end
     -- The combat restriction is still "activating" at PLAYER_REGEN_DISABLED;
     -- a second probe shows what is secret once it is fully active.
     local probedCombat = combatIndex
@@ -1328,6 +1389,7 @@ local function OnEvent(_, event, ...)
       blightfallPredicted = math.floor(calibration.blightfallPredicted),
       blightfallCasts = calibration.blightfallCasts,
     })
+    lastSplit = nil
     local snapshot = {
       combat = combatIndex,
       vpExpected = calibration.vpExpected,
@@ -1338,10 +1400,15 @@ local function OnEvent(_, event, ...)
       blightfallPredicted = calibration.blightfallPredicted,
       blightfallCasts = calibration.blightfallCasts,
       partial = partialCombat,
+      missingPrediction = calibration.missingPrediction,
+      reduceWork = reduceWork,
     }
     partialCombat = false
     Model.ResetCombatState()
     C_Timer.After(1.5, function()
+      if snapshot.reduceWork and not inCombat and snapshot.combat == combatIndex then
+        selfTestGuarded("after-combat")
+      end
       readDamageMeterGuarded(1, snapshot)
     end)
   elseif event == "ADDON_RESTRICTION_STATE_CHANGED" then

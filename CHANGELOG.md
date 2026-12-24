@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-24 - Version 0.7.14
+
+Chinese localization, damage units and combat optimizations contributed by **ty6**
+(PR #1 and PR #2). Tested offline only.
+
+### Added
+- Simplified Chinese (zhCN): window, options and chat; selected automatically on Chinese
+  clients. The damage estimate reads Chinese plague tooltips.
+- Option (off by default): damage in units of 10,000 (105,000 reads 10.5万).
+- Option "Reduce work in combat" (off by default): spell descriptions are read once at the
+  pull and the damage meter only after combat. Temporary buffs may be missed.
+- Option "Warning cross location": automatic, Blizzard bars only or addon bars only.
+  YUI and EllesmereUI bars are recognised.
+
+### Changed
+- One warning cross per spell instead of one on every matching button. Automatic prefers a
+  visible addon button.
+- Less work per second in combat: nameplates are tracked by events, unchanged texts are not
+  written again and a hidden window is not painted.
+- Chinese texts use the game's Chinese font in a larger size, also on other clients. The
+  value column is 4 px wider.
+
 ## 2026-12-24 - Version 0.7.13
 
 ### Changed

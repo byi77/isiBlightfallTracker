@@ -1,7 +1,7 @@
 isiBlightfallTracker
 ====================
 
-Current version: 0.7.13 (2026-12-24).
+Current version: 0.7.14 (2026-12-24).
 
 Unholy Death Knight helper for Blightfall (German client: "Seuchensturz").
 Shows the expected Blightfall damage, tells you when to press it, and keeps
@@ -165,10 +165,10 @@ Options page: Esc > Options > AddOns > isiBlightfallTracker (or /ibt options)
   Warning crosses One visible button per spell. Automatic prefers an addon
                   bar (Bartender4, ElvUI, Dominos, YUI or EllesmereUI).
                   You can also restrict warnings to Blizzard or addon bars.
-                  Buttons are prepared outside combat. After a mid-fight
-                  reload the crosses return when combat ends.
+                  A cross hides and fades together with its bar.
   Reduce work     Optional, off by default. From the next pull, use cached
-                  spell descriptions and read the meter after combat.
+                  spell descriptions (read once at the pull) and read the
+                  meter after combat.
                   Temporary buffs may be missed. A reload during a fight
                   can leave the estimate unavailable until combat ends.
   Voice cue       on/off, sound, sound channel, "Play sound" test button

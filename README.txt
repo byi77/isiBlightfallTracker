@@ -154,7 +154,7 @@ actually carry Virulent Plague is hidden in combat.
 5. Options and commands (optional - nothing needs to be typed)
 ---------------------------------------------------------------
 Options page: Esc > Options > AddOns > isiBlightfallTracker (or /ibt options)
-  General         language: automatic (game language), English, Deutsch
+  General         language: automatic (game language), English, Deutsch, 简体中文
   DK helpers      Soul Reaper cross (7 s after DT and 7 s before next DT),
                   Putrefy cross (15 s before DT; bank at most one charge),
                   mute Riders of the Apocalypse horse sounds,
@@ -205,14 +205,18 @@ Values the game hides are never stored. The log stays on your computer in
 
 7. Languages
 ------------
-By default the texts follow the game client: German client - German,
-every other client - English. The options page lets you pick English or
-German yourself; the window and the chat messages switch at once, the
-options page itself after the next /reload (a note under the language
-choice says so). The damage estimate reads
-German and English plague tooltips (this depends on the game client, not
-on the chosen language); on other client languages the window shows
-"estimate off" and only the timing signal works.
+The window follows the game client by default (English fallback). Choose
+English, Deutsch or 简体中文 in the options to override it. Window and chat
+text switch immediately. Reload the UI to update the options page.
+Damage estimates use English, German or Simplified Chinese spell descriptions
+regardless of the UI setting. Unsupported text leaves the timing signal active.
+Enable the optional 万 format under Window to display 105,000 as 10.5万.
+Values below 10,000 stay unscaled. Restricted values keep the game format.
+
+简体中文
+在 /ibt options 中选择简体中文，或使用国服客户端的自动选项。
+在“窗口”中可勾选“伤害数字用「万」显示”。带 ~ 的数字为估算值。
+原作者 mematiWoW · ty666 汉化与适配 · 免费分享，请勿二次倒卖。
 
 
 8. Safety
@@ -271,7 +275,7 @@ eigene Zeile, daher ist auch "Ist" nur gerechnet - im Einzelziel brauchbar,
 in großen Packs nicht.
 
 Einstellungen: Esc > Optionen > AddOns > isiBlightfallTracker (oder
-/ibt optionen): Sprache (automatisch, English, Deutsch), Ansage an/aus, Sound (Sprache, Spielsounds oder Sounds aus
+/ibt optionen): Sprache (automatisch, English, Deutsch, 简体中文), Ansage an/aus, Sound (Sprache, Spielsounds oder Sounds aus
 einem Shared-Media-Soundpaket; eigene Sounds in ein SharedMedia-Addon
 legen und dort registrieren, Hinweis unter der Soundauswahl), Soundkanal (Standard Master), Testsound;
 Fenster nur im Kampf, nur wenn Seuchensturz bereit (ab Dunkler

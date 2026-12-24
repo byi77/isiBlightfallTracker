@@ -1,6 +1,7 @@
 ## Interface: 120107
 ## Title: isi|cff1e90ffBlightfallTracker|r
 ## Notes: Unholy DK: estimated Blightfall damage, timing signal and a self-test log.
+## Notes-zhCN: 邪恶死亡骑士吞病伤害估算与时机提示。原作者 mematiWoW · ty666 汉化与适配 · 免费分享，请勿二次倒卖。
 ## Author: mematiWoW
 ## Version: 0.7.13
 ## SavedVariables: isiBlightfallTrackerDB

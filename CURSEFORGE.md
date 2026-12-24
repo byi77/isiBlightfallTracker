@@ -72,7 +72,7 @@ Works in the open world, dungeons, **Mythic+** and raids. No setup, no typing: i
 - **Your sound, your channel:** voice "Go! Go!" (now about 11 dB louder), built-in game sounds or your shared-media sounds - on Master (default), Effects, Dialog, Ambience or Music
 - **Window appearance:** size, background transparency, border, lock - text stays readable even with a see-through background
 - **Real plague time:** Virulent Plague and Dread Plague each show the real time left on your target - also in combat and Mythic+
-- **Language:** automatic, English or Deutsch
+- **Language:** automatic, English, Deutsch or 简体中文
 - **Fixed:** Necrotic Coil and Graveyard (Forbidden Knowledge) now extend plagues and Dark Transformation like Death Coil and Epidemic
 
 ---
@@ -88,7 +88,7 @@ Works in the open world, dungeons, **Mythic+** and raids. No setup, no typing: i
 - **Self-calibrating:** learns a correction factor from your single-target fights
 - **Optional local log** (off by default) with a self-test of what the game allows - never sent anywhere
 - **Built for the 12.x addon rules:** no combat log, no protected actions, error guard on every handler - no Lua error spam in your key
-- English and German
+- English, German and Simplified Chinese
 
 ## How Blightfall works (in short)
 
@@ -143,9 +143,9 @@ Open **Esc > Options > AddOns > isiBlightfallTracker** (or type `/ibt options`).
 
 | Section | Settings |
 |---|---|
-| General | language: automatic (game language), English, Deutsch |
+| General | language: automatic (game language), English, Deutsch, 简体中文 |
 | Voice cue | on/off · sound (voice "Go! Go!", raid warning, ready check, alarm clock, boss whisper, shared-media sounds) · channel (Master, Effects, Dialog, Ambience, Music) · test button |
-| Window | show only in combat · show only when Blightfall is ready (from Dark Transformation until you cast it) · lock · border · size (50-200 %) · background transparency (0-100 %) · reset position |
+| Window | optional 万 damage units (105,000 → 10.5万) · show only in combat · show only when Blightfall is ready (from Dark Transformation until you cast it) · lock · border · size (50-200 %) · background transparency (0-100 %) · reset position |
 | Log | record a local log (default: off) |
 
 Own sounds appear in the list once a SharedMedia addon registers them (for example put the file into `Interface\AddOns\SharedMedia_MyMedia\sound\` and register it there; new files need a game restart). The cue follows the volume slider of the chosen channel in the game's sound settings. A size change keeps the window's left edge in place. Above 50 % background transparency all text gets an outline, so it stays readable over the game world.
@@ -167,7 +167,7 @@ Drag the window with the left mouse button.
 
 ## Notes
 
-- The damage estimate reads German and English plague tooltips. On other client languages the window shows *estimate off*; the timing signal and the plague rows still work.
+- The damage estimate reads German, English and Simplified Chinese plague tooltips. On other client languages the window shows *estimate off*; the timing signal and the plague rows still work.
 - If the window shows "error: type /ibt", a part of the addon was switched off after repeated errors. `/ibt` names it; please post that text in the comments.
 - The log is off by default. When switched on it stays on your computer (`WTF\Account\<account>\SavedVariables\isiBlightfallTracker.lua`, last 10 sessions).
 
@@ -185,7 +185,7 @@ Zeigt den **erwarteten Schaden von Seuchensturz**, gibt mit Signal und Ansage de
 
 **Warum geschätzt?** Seit Patch 12.0 verbirgt Blizzard Kampfdaten vor Addons: Auren auf Gegnern, deine Werte, den Damage Meter im Kampf und das Kampflog. Die Seuchen-Zeilen nutzen die spieleigene Aura-Anzeige, die die echte Zeit anzeigen, aber nicht an Addons weitergeben darf. Für die Schätzung rechnet das Addon deshalb mit deinen eigenen Zaubern, dem Live-Tooltip deiner Seuchen und einem selbst gelernten Korrekturfaktor. Seuchensturz hat im Damage Meter keine eigene Zeile - "Ist" ist darum ebenfalls gerechnet: im Einzelziel brauchbar, in großen Packs nicht. Das **Zündsignal** hängt davon nicht ab.
 
-**Einstellungen:** *Esc > Optionen > AddOns > isiBlightfallTracker* (oder `/ibt optionen`): Sprache (automatisch, English, Deutsch), Ansage an/aus, Sound (Sprache, Spielsounds oder Shared-Media-Sounds), Soundkanal (Standard Master), Testsound; Fenster nur im Kampf, nur wenn Seuchensturz bereit (ab Dunkler Verwandlung bis zum Zünden), sperren, Rahmen, Größe, Hintergrund-Transparenz, Position zurücksetzen; Log (Standard aus).
+**Einstellungen:** *Esc > Optionen > AddOns > isiBlightfallTracker* (oder `/ibt optionen`): Sprache (automatisch, English, Deutsch, 简体中文), Ansage an/aus, Sound (Sprache, Spielsounds oder Shared-Media-Sounds), Soundkanal (Standard Master), Testsound; Fenster nur im Kampf, nur wenn Seuchensturz bereit (ab Dunkler Verwandlung bis zum Zünden), sperren, Rahmen, Größe, Hintergrund-Transparenz, Position zurücksetzen; Log (Standard aus).
 
 **Seuchensturz** verursacht seit dem Hotfix vom 2026-10-07 **100 %** des restlichen Seuchenschadens (vorher 200 %); die Schätzung ist angepasst.
 

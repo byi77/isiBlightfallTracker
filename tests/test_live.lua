@@ -48,6 +48,16 @@ DM({ combatSpells = { { spellID = 1241167, totalAmount = 999.6 } } })
 text = ns.ReadEruptsLive()
 check(text == "~1k", "just below a thousand reads as 1k, not 1000 (" .. tostring(text) .. ")")
 
+ns.Log.InitDB()
+check(not ns.Settings.Get("damageInWan"), "wan is opt-in")
+check(not ns.Settings.Set("damageInWan", "yes"), "reject non-boolean option")
+ns.Settings.Set("damageInWan", true)
+for _, c in ipairs({ { 9999, "~9999" }, { 10000, "~1万" }, { 105000, "~10.5万" }, { 2525300, "~252.53万" } }) do
+  DM({ combatSpells = { { spellID = 1241167, totalAmount = c[1] } } })
+  text, status = ns.ReadEruptsLive()
+  check(status == "plain" and text == c[2], "wan: " .. c[2])
+end
+
 DM({ combatSpells = { { spellID = 1241167, totalAmount = SECRET }, { spellID = 1241171, totalAmount = SECRET } } })
 text, status = ns.ReadEruptsLive()
 check(status == "secret-passthrough" and text == SECRET_STR, "secret amounts pass through as a secret string")

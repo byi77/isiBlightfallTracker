@@ -135,10 +135,17 @@ local function InstanceContext()
   return context
 end
 
--- Compact, locale-neutral number for the narrow window: 950, 38k, 1.27M.
+-- Plain amounts only. Restricted numbers keep the native formatting below.
 local function FormatAmount(value)
   if not value then
     return "?"
+  end
+  if ns.Settings.Get("damageInWan") then
+    if value < 10000 then
+      return tostring(math.floor(value + 0.5))
+    end
+    local number = string.format("%.2f", value / 10000):gsub("0+$", ""):gsub("[.,]$", "")
+    return number .. "万"
   end
   -- Thresholds sit where the rounded text would reach the next unit, so
   -- 999,600 reads "1.00M" instead of "1000k".
@@ -1069,10 +1076,21 @@ local function UpdateVisibility()
   frame:SetShown(active and combatOk and readyOk)
 end
 
--- Language from the options: fixed row labels now, everything else on the
--- next render.
+-- Give the four damage rows and the headline space for e.g. ~1252.53万.
+-- Aura timers keep their original width and are never touched here.
+local damageRows = { perTargetRow, eruptsRow, realRow, predictedRow }
+
+-- Refresh text and number format on login or when either option changes.
 local function ApplyLanguage()
   ns.SetLanguage(ns.Settings.Get("language"))
+  local extra = ns.Settings.Get("damageInWan") and 30 or 0
+  frame:SetSize(FRAME_WIDTH + extra, FRAME_HEIGHT)
+  estimateLine:SetWidth(INNER - ICON_SIZE - 5 + extra)
+  signalLine:SetWidth(INNER + extra)
+  nowReason:SetWidth(INNER - NOW_WORD_WIDTH + extra)
+  for _, row in ipairs(damageRows) do
+    row.value:SetWidth(VALUE_WIDTH + extra)
+  end
   for _, row in ipairs(labelledRows) do
     row.label:SetText(L[row.labelKey])
   end

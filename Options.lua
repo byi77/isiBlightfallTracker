@@ -99,7 +99,7 @@ function Options.Register()
   -- General --------------------------------------------------------------------
   -- Language names are shown in their own language, so they stay findable.
   AddHeader(layout, L.OPT_SECTION_GENERAL)
-  local LANGUAGE_NAMES = { enUS = "English", deDE = "Deutsch" }
+  local LANGUAGE_NAMES = { enUS = "English", deDE = "Deutsch", zhCN = "简体中文" }
   api.CreateDropdown(category, Proxy(api, VarType.String, "language", L.OPT_LANGUAGE, UI.ApplyLanguage), function()
     local container = api.CreateControlTextContainer()
     for _, choice in ipairs(ns.LANGUAGES) do
@@ -148,6 +148,11 @@ function Options.Register()
 
   -- Window ---------------------------------------------------------------------
   AddHeader(layout, L.OPT_SECTION_WINDOW)
+  api.CreateCheckbox(
+    category,
+    Proxy(api, VarType.Boolean, "damageInWan", L.OPT_DAMAGE_IN_WAN, UI.ApplyLanguage),
+    L.OPT_DAMAGE_IN_WAN_TIP
+  )
   api.CreateCheckbox(
     category,
     Proxy(api, VarType.Boolean, "combatOnly", L.OPT_COMBAT_ONLY, UI.UpdateVisibility),

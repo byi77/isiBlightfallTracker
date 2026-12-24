@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-24 - Version 0.7.13
+
+### Changed
+- Declare WoW Retail 12.1.7 (TOC interface `120107`) as the only supported client patch.
+
+### Fixed
+- The Soul Reaper and Putrefy crosses also appear on macro buttons.
+- The specialization is read through the current API, no longer only through deprecated functions.
+
 ## 2026-12-22 - Version 0.7.12
 
 ### Changed

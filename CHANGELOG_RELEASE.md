@@ -1,5 +1,5 @@
-## isiBlightfallTracker 0.7.12
+## isiBlightfallTracker 0.7.13
 
-- **"NOW" is much easier to see:** the signal line turns into a bright band with a big "NOW" and the reason next to it. This helps most when you play without sound, and for "plagues ending", which has no voice cue.
-- **Errors are no longer silent:** if a part of the addon fails and is switched off, the window says "error: type /ibt" and `/ibt` lists the last errors - also with the log off. Please include that text in a bug report.
-- **Translations:** a text missing in a translation now falls back to English.
+- **WoW 12.1.7:** the addon is now marked for the current Retail patch (TOC interface `120107`); 12.1.5 is no longer listed.
+- **Button crosses on macros:** the Soul Reaper and Putrefy crosses also appear on macro buttons.
+- **Ready for later patches:** your specialization is read through Blizzard's current function instead of the outdated one.

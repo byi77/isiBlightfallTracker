@@ -2,7 +2,7 @@
 
 **Know what your Blightfall will hit for - and when to press it.**
 
-A small, self-contained helper for **Unholy Death Knights** (Retail 12.1.5, Midnight). It shows the expected damage of **Blightfall** (German: *Seuchensturz*), tells you the right moment to press it with a visual signal and, at the end of Dark Transformation, a voice cue, shows the real time left on your plagues, and learns from your own fights.
+A small, self-contained helper for **Unholy Death Knights** (Retail 12.1.7, Midnight). It shows the expected damage of **Blightfall** (German: *Seuchensturz*), tells you the right moment to press it with a visual signal and, at the end of Dark Transformation, a voice cue, shows the real time left on your plagues, and learns from your own fights.
 
 Works in the open world, dungeons, **Mythic+** and raids. No setup, no typing: it switches itself on for Unholy with the Blightfall talent and stays hidden otherwise.
 
@@ -10,7 +10,13 @@ Works in the open world, dungeons, **Mythic+** and raids. No setup, no typing: i
 
 ---
 
-## What's new in 0.7.12
+## What's new in 0.7.13
+
+- **WoW 12.1.7:** the addon is now marked for the current Retail patch (TOC interface `120107`); 12.1.5 is no longer listed.
+- **Button crosses on macros:** the Soul Reaper and Putrefy crosses also appear on macro buttons.
+- **Ready for later patches:** your specialization is read through Blizzard's current function instead of the outdated one.
+
+## Previous update: 0.7.12
 
 - **"NOW" is much easier to see:** the signal line turns into a bright band with a big "NOW" and the reason next to it. This helps most when you play without sound, and for "plagues ending", which has no voice cue.
 - **Errors are no longer silent:** if a part of the addon fails and is switched off, the window says "error: type /ibt" and `/ibt` lists the last errors - also with the log off.

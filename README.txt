@@ -1,7 +1,7 @@
 isiBlightfallTracker
 ====================
 
-Current version: 0.7.12 (2026-12-22).
+Current version: 0.7.13 (2026-12-24).
 
 Unholy Death Knight helper for Blightfall (German client: "Seuchensturz").
 Shows the expected Blightfall damage, tells you when to press it, and keeps
@@ -12,7 +12,7 @@ talent. On a build without Blightfall it stays off (no window, no cue) and
 comes back by itself when you talent it again. The Death Knight helpers
 (options page) work independently of this.
 
-World of Warcraft Retail 12.1.5 (Midnight; TOC interface 120105). Works in the open world, dungeons,
+World of Warcraft Retail 12.1.7 (Midnight; TOC interface 120107). Works in the open world, dungeons,
 Mythic+ keystones and raids.
 
 

@@ -287,6 +287,103 @@ local function TokenToNumber(token, following)
   return tonumber((token:gsub("[%.,]", "")))
 end
 
+-- Chinese descriptions can include a separate explosion on host death.
+-- Only use damage in the sentence that gives the disease duration.
+local FULLWIDTH = { "０", "１", "２", "３", "４", "５", "６", "７", "８", "９" }
+
+local function NormalizeChineseText(text)
+  text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    :gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|A.-|a", "")
+    :gsub("，", ","):gsub("．", "."):gsub("％", "%%")
+    :gsub(" ", " "):gsub(" ", " "):gsub(" ", " ")
+  for i, digit in ipairs(FULLWIDTH) do text = text:gsub(digit, tostring(i - 1)) end
+  return text
+end
+
+local function ChineseAmount(token)
+  token = token:gsub("%s", "")
+  if token:find(",", 1, true) then
+    local integer, decimal = token:match("^([%d,]+)(%.?%d*)$")
+    if not integer or integer:find(",,", 1, true) or integer:sub(-1) == "," then return nil end
+    local groups = {}
+    for group in integer:gmatch("[^,]+") do groups[#groups + 1] = group end
+    if #groups < 2 or #groups[1] < 1 or #groups[1] > 3 then return nil end
+    for i = 2, #groups do if #groups[i] ~= 3 then return nil end end
+    token = table.concat(groups) .. decimal
+  end
+  local value = tonumber(token)
+  if value and value > 0 and value <= 1e15 then return value end
+end
+
+-- Explicit total duration takes precedence over periodic tick intervals.
+local function ChineseDuration(clause)
+  local token = clause:match("在%s*([%d%.]+)%s*秒内")
+    or clause:match("在接下来的%s*([%d%.]+)%s*秒内")
+    or clause:match("持续%s*([%d%.]+)%s*秒")
+    or clause:match("持续时间为%s*([%d%.]+)%s*秒")
+  local value = token and tonumber(token)
+  if value and value > 0 and value <= 3600 then return value end
+end
+
+local function ChineseInterval(clause)
+  local token = clause:match("每隔%s*([%d%.]+)%s*秒") or clause:match("每%s*([%d%.]+)%s*秒")
+  if token then return tonumber(token), true end
+  if clause:find("每秒", 1, true) then return 1, true end
+end
+
+local CN_UNITS = { { "万亿", 1e12 }, { "亿", 1e8 }, { "万", 1e4 } }
+
+local function DamageCandidates(clause)
+  local candidates = {}
+  for token, after in clause:gmatch("(%d[%d%., ]*)()") do
+    local tail, multiplier = clause:sub(after), 1
+    for _, unit in ipairs(CN_UNITS) do
+      if tail:sub(1, #unit[1]) == unit[1] then
+        tail, multiplier = tail:sub(#unit[1] + 1), unit[2]
+        break
+      end
+    end
+    -- A damage amount must be followed by damage text, not a host count,
+    -- radius or percentage. Keep the search local to this number.
+    local gap = tail:sub(1, 54):match("^(.-)伤害")
+    if gap and not gap:find("[%d%%]") and not gap:find("秒", 1, true)
+      and not gap:find("码", 1, true) and not gap:find("倍", 1, true)
+      and not gap:find("个", 1, true) and not gap:find("名", 1, true) then
+      local value = ChineseAmount(token)
+      if value then candidates[#candidates + 1] = value * multiplier end
+    end
+  end
+  return candidates
+end
+
+local function ParseChineseDescription(text)
+  text = NormalizeChineseText(text)
+  -- Chinese full stops/semicolons are complete UTF-8 delimiters, not Lua
+  -- character classes (which would split individual multibyte characters).
+  local clauses = text:gsub("。", "\n"):gsub("；", "\n")
+  local total, seconds
+  local durationFound = false
+  for clause in clauses:gmatch("[^\n]+") do
+    local duration = ChineseDuration(clause)
+    if duration then
+      durationFound = true
+      local amounts = DamageCandidates(clause)
+      if #amounts > 1 then return nil, nil, "cn-ambiguous-damage" end
+      if #amounts == 1 then
+        local interval, periodic = ChineseInterval(clause)
+        if periodic and (not interval or interval <= 0 or interval > duration) then
+          return nil, nil, "cn-invalid-interval"
+        end
+        if total then return nil, nil, "cn-ambiguous-duration" end
+        total = periodic and amounts[1] * duration / interval or amounts[1]
+        seconds = duration
+      end
+    end
+  end
+  if not total then return nil, nil, durationFound and "cn-no-damage" or "cn-no-duration" end
+  return total, seconds, "ok"
+end
+
 -- Returns totalDamage, durationSeconds or nil plus a reason.
 function Model.ParsePlagueDescription(text)
   if ns.IsSecret(text) then
@@ -294,6 +391,11 @@ function Model.ParsePlagueDescription(text)
   end
   if type(text) ~= "string" or text == "" then
     return nil, nil, "empty"
+  end
+
+  -- The spell description follows the client, independently of the UI setting.
+  if text:find("秒", 1, true) then
+    return ParseChineseDescription(text)
   end
 
   local duration

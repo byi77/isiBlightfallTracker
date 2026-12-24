@@ -1,7 +1,7 @@
 ---@diagnostic disable: undefined-global, lowercase-global
 -- Test script: runs outside WoW with standard Lua and stubs WoW globals.
 -- Width check for the two-column window (labels left, values right) with
--- worst-case content in both locales. Width estimate: UTF-8 characters x font
+-- worst-case content in all locales. Width estimate: UTF-8 characters x font
 -- size x 0.58 (Friz Quadrata averages about 0.55 em; 0.58 keeps a margin).
 local ns = {}
 GetLocale = function() return "deDE" end
@@ -9,7 +9,11 @@ assert(loadfile(arg[1] .. "/Locale.lua"))("x", ns)
 
 local function chars(s) local _, n = s:gsub("[^\128-\191]", "") return n end
 -- +2 px: the outline used above 50 % background transparency.
-local function width(s, size) return chars(s) * size * 0.58 + 2 end
+local function width(s, size)
+  -- Count Chinese glyphs and full-width punctuation as a full em.
+  local _, wide = s:gsub("[\224-\239][\128-\191][\128-\191]", "")
+  return ((chars(s) - wide) * 0.58 + wide) * size + 2
+end
 
 local FRAME_WIDTH, PAD, ICON, VALUE = 170, 6, 22, 44
 local INNER = FRAME_WIDTH - 2 * PAD
@@ -17,6 +21,8 @@ local LABEL = INNER - VALUE
 local NOW_WORD = 50
 
 local SLOTS = {
+  { "wan", VALUE + 30, 9, function() return { "~252.53万", "~12345.67万" } end },
+  { "wan-top", INNER - ICON - 5 + 30, 21, function() return { "~12345.67万" } end },
   { "number", INNER - ICON - 5, 21, function() return { "~12.34M", "~888k", "-" } end },
   { "signal", INNER, 10, function(L)
       return { L.SIGNAL_IDLE, L.SIGNAL_NO_PLAGUES, L.SIGNAL_CHARGING, L.SIGNAL_STOPPED } end },
@@ -33,7 +39,7 @@ local SLOTS = {
 }
 
 local fail = 0
-for _, tag in ipairs({ "deDE", "enUS" }) do
+for _, tag in ipairs({ "deDE", "enUS", "zhCN" }) do
   local L = ns.LOCALE_TABLES[tag]
   for _, slot in ipairs(SLOTS) do
     for _, s in ipairs(slot[4](L)) do

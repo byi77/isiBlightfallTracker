@@ -22,6 +22,7 @@ local DEFAULTS = {
   scale = 1.0,
   bgTransparency = 0.3, -- 0 = opaque, 1 = invisible background
   showBorder = true,
+  damageInWan = false,
 }
 Settings.DEFAULTS = DEFAULTS
 
@@ -70,6 +71,9 @@ local VALIDATORS = {
   end,
   bgTransparency = function(v)
     return type(v) == "number" and v >= 0 and v <= 1
+  end,
+  damageInWan = function(v)
+    return type(v) == "boolean"
   end,
   showBorder = function(v)
     return type(v) == "boolean"

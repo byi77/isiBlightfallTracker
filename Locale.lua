@@ -1,9 +1,7 @@
 local _, ns = ...
 
--- UI strings in English and German. The language follows the game client
--- (German client -> German, every other locale -> English) unless the player
--- picks one on the options page. On-screen strings are written out in full
--- (no abbreviations) and must fit the window (see tests/test_layout.lua).
+-- Follow the client (English fallback) unless the player picks a language
+-- on the options page. On-screen strings must fit the window (tests/test_layout.lua).
 
 local enUS = {
   OPT_SECTION_DK = "Death Knight helpers",
@@ -97,6 +95,8 @@ local enUS = {
   OPT_SOUND_TEST_BUTTON = "Play sound",
   OPT_SOUND_TEST_TIP = "Plays the selected sound on the selected channel.",
   OPT_SECTION_WINDOW = "Window",
+  OPT_DAMAGE_IN_WAN = "Show damage in units of 10,000 (万)",
+  OPT_DAMAGE_IN_WAN_TIP = "105,000 becomes 10.5万. Values below 10,000 stay unscaled. Restricted numbers keep the game format.",
   OPT_COMBAT_ONLY = "Show only in combat",
   OPT_COMBAT_ONLY_TIP = "Hides the window out of combat.",
   OPT_READY_ONLY = "Show only when Blightfall is ready",
@@ -209,6 +209,8 @@ local deDE = {
   OPT_SOUND_TEST_BUTTON = "Abspielen",
   OPT_SOUND_TEST_TIP = "Spielt den gewählten Sound auf dem gewählten Kanal.",
   OPT_SECTION_WINDOW = "Fenster",
+  OPT_DAMAGE_IN_WAN = "Schaden in Einheiten von 10.000 (万)",
+  OPT_DAMAGE_IN_WAN_TIP = "105.000 wird als 10.5万 angezeigt. Unter 10.000 bleibt die Zahl unverändert. Geschützte Werte behalten das Spielformat.",
   OPT_COMBAT_ONLY = "Nur im Kampf anzeigen",
   OPT_COMBAT_ONLY_TIP = "Blendet das Fenster außerhalb des Kampfes aus.",
   OPT_READY_ONLY = "Nur zeigen, wenn Seuchensturz bereit",
@@ -229,19 +231,133 @@ local deDE = {
   OPT_LOG_TIP = "Schreibt ein lokales Sitzungslog (SavedVariables), um die Schätzung zu prüfen. Standardmäßig aus.",
 }
 
-ns.LOCALE_TABLES = { enUS = enUS, deDE = deDE }
+local zhCN = {
+  OPT_SECTION_DK = "死亡骑士辅助",
+  OPT_DK_SOUL_REAPER = "灵魂收割按键警示",
+  OPT_DK_SOUL_REAPER_TIP = "黑暗突变施放后 7 秒内及下次冷却结束前 7 秒内，显示红叉提醒暂缓使用灵魂收割。",
+  OPT_DK_PUTREFY = "腐化按键警示",
+  OPT_DK_PUTREFY_TIP = "下次黑暗突变前 15 秒内，若腐化最多剩一层充能，则显示红叉。充能不可读时保留警示。",
+  OPT_DK_HORSE = "静音天启骑士战马音效",
+  OPT_DK_HORSE_TIP = "静音三种战马召唤音效。",
+  OPT_DK_GHOUL = "缺少食尸鬼时提醒",
+  OPT_DK_GHOUL_TIP = "邪恶食尸鬼缺失时显示可拖动提醒，拖动后保存位置。",
+  VIP_DK_GHOUL_REMINDER_TEXT = "召唤食尸鬼",
+
+  -- signal row
+  SIGNAL_IDLE = "尚未就绪",
+  SIGNAL_NO_PLAGUES = "没有疫病",
+  SIGNAL_CHARGING = "积累疫病中…",
+  SIGNAL_NOW = "吞病",
+  SIGNAL_NOW_DT_ENDING = "黑暗突变将结束",
+  SIGNAL_NOW_SOUL_REAPER = "灵魂收割将结束",
+  SIGNAL_NOW_DT_READY = "黑暗突变将就绪",
+  SIGNAL_NOW_PLAGUES_EXPIRING = "疫病将结束",
+  SIGNAL_STOPPED = "出错，请输入 /ibt",
+  -- table rows (label left, value right)
+  ROW_ENEMIES = "可见敌人数",
+  ROW_PER_TARGET = "单体估算",
+  ESTIMATE_OFF = "估算不可用",
+  BAR_DT = "黑暗突变",
+  BAR_VP = "恶性病变",
+  BAR_DP = "恐惧瘟疫",
+  ROW_SOUL_REAPER = "灵魂收割",
+  ROW_SOUL_REAPER_BONUS = "灵魂收割 +20%",
+  ROW_DT_CD = "下次黑暗突变",
+  ROW_ERUPTS = "疫病爆发",
+  ROW_REAL = "战后推算",
+  ROW_PREDICTED = "预测均值",
+  SECONDS_FMT = "%d 秒",
+  VALUE_READY = "已就绪",
+  VALUE_LOCKED = "受限",
+  -- chat (/ibt)
+  DIAG_FMT = "%s  |  校准 %s  |  日志 %s  |  窗口：%s",
+  MODE_ESTIMATE = "伤害估算",
+  MODE_TIMING = "仅计时",
+  CALIB_NEW = "尚未学习",
+  ERROR_FMT = "错误（%d 次）发生在 %s，详情为 %s",
+  ERROR_SITE_OFF = "%s 已停用，输入 /reload 后恢复",
+  DROPPED_FMT = "（另有 %d 条）",
+  SOUND_ON = "语音提示已开启",
+  SOUND_OFF = "语音提示已关闭",
+  SELFTEST_FMT = "自检完成，疫病说明解析结果为 %s / %s",
+  SELFTEST_NOLOG = "日志未开启，输入 /ibt log on 开始记录",
+  HELP = "/ibt options  ·  /ibt combat on|off  ·  /ibt ready on|off  ·  /ibt log on|off  ·  /ibt sound  ·  /ibt test  ·  /ibt reset · 原作者 mematiWoW · ty666 汉化与适配 · 免费分享，请勿二次倒卖。",
+  LOG_ON = "日志已开启（新会话，/reload 或退出角色时保存）",
+  LOG_OFF = "日志已关闭",
+  COMBAT_ONLY_ON = "仅在战斗中显示窗口",
+  COMBAT_ONLY_OFF = "始终显示窗口",
+  READY_ONLY_ON = "仅在吞病就绪期间显示窗口",
+  READY_ONLY_OFF = "吞病未就绪时也显示窗口",
+  STATE_OFF = "关闭",
+  WINDOW_COMBAT_ONLY = "仅战斗中",
+  WINDOW_ALWAYS = "始终显示",
+  WINDOW_READY_ONLY_SUFFIX = "，仅吞病就绪时",
+  OPTIONS_UNAVAILABLE = "当前客户端无法打开选项页",
+  INACTIVE_NO_TALENT = "未启用：尚未选择吞病天赋，选中后自动启用",
+  -- sounds and channels
+  SOUND_GOGO = "原版语音：Go! Go!",
+  SOUND_RAID_WARNING = "团队警报",
+  SOUND_READY_CHECK = "就位确认",
+  SOUND_ALARM = "闹钟",
+  SOUND_BOSS_WHISPER = "首领密语",
+  CHANNEL_MASTER = "主音量",
+  CHANNEL_SFX = "音效",
+  CHANNEL_DIALOG = "对话",
+  CHANNEL_AMBIENCE = "环境",
+  CHANNEL_MUSIC = "音乐",
+  -- options page
+  OPT_SECTION_GENERAL = "常规",
+  OPT_LANGUAGE = "界面语言",
+  OPT_LANGUAGE_TIP = "切换窗口和聊天提示语言。技能说明始终使用客户端语言。",
+  OPT_LANGUAGE_NOTE = "窗口语言立即切换，选项页需 /reload。带 ~ 的伤害为估算值。",
+  LANGUAGE_AUTO = "自动（跟随客户端）",
+  OPT_SECTION_SOUND = "语音提示",
+  OPT_SOUND_ENABLED = "出现吞病提示时播放声音",
+  OPT_SOUND_ENABLED_TIP = "灵魂收割或黑暗突变即将结束时，每轮黑暗突变最多播放一次。",
+  OPT_SOUND_CHOICE = "提示声音",
+  OPT_SOUND_CHOICE_TIP = "选择内置语音、游戏音效或已安装的共享媒体音效。",
+  OPT_SOUND_CHOICE_NOTE = "自定义声音请将 .ogg 或 .mp3 文件放入 SharedMedia 插件的 sound 目录并注册，添加后重启游戏。",
+  OPT_SOUND_CHANNEL = "播放声道",
+  OPT_SOUND_CHANNEL_TIP = "音量跟随游戏设置中的对应声道，默认使用主音量。",
+  OPT_SOUND_TEST = "测试",
+  OPT_SOUND_TEST_BUTTON = "播放声音",
+  OPT_SOUND_TEST_TIP = "通过选定声道播放选定声音。",
+  OPT_SECTION_WINDOW = "窗口",
+  OPT_DAMAGE_IN_WAN = "伤害数字用「万」显示",
+  OPT_DAMAGE_IN_WAN_TIP = "105000 显示为 10.5万，9999 仍显示为 9999。受限数值沿用游戏格式。",
+  OPT_COMBAT_ONLY = "仅在战斗中显示",
+  OPT_COMBAT_ONLY_TIP = "离开战斗后隐藏窗口。",
+  OPT_READY_ONLY = "仅在吞病就绪时显示",
+  OPT_READY_ONLY_TIP = "从黑暗突变施放后显示，直到施放吞病，可与“仅在战斗中显示”同时启用。",
+  OPT_LOCKED = "锁定窗口",
+  OPT_LOCKED_TIP = "禁止拖动窗口，鼠标点击可穿透。",
+  OPT_BORDER = "显示边框",
+  OPT_BORDER_TIP = "显示窗口细边框。",
+  OPT_SCALE = "窗口大小",
+  OPT_SCALE_TIP = "按比例缩放整个窗口。",
+  OPT_TRANSPARENCY = "背景透明度",
+  OPT_TRANSPARENCY_TIP = "0% 为不透明，100% 为无背景，超过 50% 时文字增加描边。",
+  OPT_RESET_POSITION = "窗口位置",
+  OPT_RESET_POSITION_BUTTON = "重置位置",
+  OPT_RESET_POSITION_TIP = "将窗口移回屏幕中央下方。",
+  OPT_SECTION_LOG = "本地日志",
+  OPT_LOG = "记录日志",
+  OPT_LOG_TIP = "将公开可读的诊断记录保存在本机 SavedVariables 中，默认关闭。",
+}
+
+ns.LOCALE_TABLES = { enUS = enUS, deDE = deDE, zhCN = zhCN }
 -- Choices of the language setting; "auto" follows the game client.
-ns.LANGUAGES = { "auto", "enUS", "deDE" }
+ns.LANGUAGES = { "auto", "enUS", "deDE", "zhCN" }
 
 local active = enUS
 
--- "enUS"/"deDE" as chosen, anything else resolves from the client locale.
+-- Use a supported language as chosen, anything else resolves from the client locale.
 local function Resolve(choice)
   if ns.LOCALE_TABLES[choice] then
     return choice
   end
   local client = GetLocale and GetLocale() or "enUS"
-  return client == "deDE" and "deDE" or "enUS"
+  return ns.LOCALE_TABLES[client] and client or "enUS"
 end
 
 -- ns.L is a view of the active table, so a language switch reaches every
@@ -257,7 +373,7 @@ ns.L = setmetatable({}, {
   end,
 })
 
--- Activates a language choice ("auto", "enUS", "deDE"); returns the tag.
+-- Activates a language choice; returns the tag.
 function ns.SetLanguage(choice)
   local tag = Resolve(choice)
   active = ns.LOCALE_TABLES[tag]

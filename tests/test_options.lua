@@ -106,7 +106,7 @@ check(ADDON_CATEGORY ~= nil and ADDON_CATEGORY.name == "isiBlightfallTracker", "
 local expected = { vipDkSoulReaperWarningEnabled = "checkbox", vipDkPutrefyWarningEnabled = "checkbox",
 vipDkApocalypseHorseSoundMuted = "checkbox", vipDkGhoulReminderEnabled = "checkbox",
 language = "dropdown", soundEnabled = "checkbox", soundChoice = "dropdown", soundChannel = "dropdown", combatOnly = "checkbox",
-  readyOnly = "checkbox", locked = "checkbox", showBorder = "checkbox", scale = "slider", bgTransparency = "slider", logEnabled = "checkbox" }
+  readyOnly = "checkbox", locked = "checkbox", showBorder = "checkbox", damageInWan = "checkbox", scale = "slider", bgTransparency = "slider", logEnabled = "checkbox" }
 for key, kind in pairs(expected) do
   local s = REGISTERED[V(key)]
   check(s ~= nil and s.kind == kind and type(s.name) == "string" and s.name ~= "", "control " .. key .. " (" .. kind .. ")")
@@ -131,11 +131,18 @@ local function FontWithText(text)
   for _, fs in ipairs(FONTS) do if fs.text == text then return fs end end
 end
 local languages = REGISTERED[V("language")].options()
-check(#languages == 3 and languages[1].value == "auto" and languages[1].label == "Automatisch (Spielsprache)"
-  and languages[2].label == "English" and languages[3].label == "Deutsch", "language choices: auto, English, Deutsch")
+check(#languages == 4 and languages[1].value == "auto" and languages[1].label == "Automatisch (Spielsprache)"
+  and languages[2].label == "English" and languages[3].label == "Deutsch"
+  and languages[4].label == "简体中文", "language choices: auto, English, Deutsch, 简体中文")
 check(REGISTERED[V("language")].get() == "auto", "language default: automatic")
 local dtLabel = FontWithText("Dunkle Verwandlung")
 check(dtLabel ~= nil and FontWithText("Ist (geschätzt)") ~= nil, "German client: German labels, written out")
+REGISTERED[V("language")].set("zhCN")
+check(dtLabel.text == "黑暗突变" and FontWithText("战后推算") ~= nil, "switch to Simplified Chinese")
+REGISTERED[V("damageInWan")].set(true)
+check(display.w == 200, "wan makes room for longer amounts")
+REGISTERED[V("damageInWan")].set(false)
+check(display.w == 170, "restore compact width")
 REGISTERED[V("language")].set("enUS")
 check(dtLabel.text == "Dark Transformation" and FontWithText("Actual (estimated)") ~= nil, "switch to English relabels the window at once")
 check(ns.L.HELP:find("/ibt options", 1, true) == 1, "chat text follows the switch")

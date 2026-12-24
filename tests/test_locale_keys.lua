@@ -1,6 +1,6 @@
 ---@diagnostic disable: undefined-global, lowercase-global
 -- Test script: runs outside WoW with standard Lua and stubs WoW globals.
--- Every L.KEY used in the addon code must exist in both locale tables.
+-- Every L.KEY used in the addon code must exist in all locale tables.
 -- Usage: lua test_locale_keys.lua <Locale.lua> <file.lua> [<file.lua> ...]
 -- Keys built at run time (CHANNEL_<NAME>, Sound.BUILTIN labelKey) are checked
 -- explicitly below.

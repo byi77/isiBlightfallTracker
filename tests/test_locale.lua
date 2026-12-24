@@ -5,11 +5,17 @@ assert(loadfile(arg[1] .. "/Locale.lua"))("x", ns)
 local en, de = ns.LOCALE_TABLES.enUS, ns.LOCALE_TABLES.deDE
 local fail = 0
 local function holders(s) local t = {} for h in s:gmatch("%%[%d%.]*[sdf]") do t[#t + 1] = h end return table.concat(t, ",") end
-for k, v in pairs(en) do
-  if not de[k] then print("missing deDE key", k); fail = fail + 1
-  elseif holders(v) ~= holders(de[k]) then print("placeholder mismatch", k, holders(v), holders(de[k])); fail = fail + 1 end
+for tag, translation in pairs(ns.LOCALE_TABLES) do
+  for k, v in pairs(en) do
+    if not translation[k] then print("missing key", tag, k); fail = fail + 1
+    elseif holders(v) ~= holders(translation[k]) then print("placeholder mismatch", tag, k); fail = fail + 1 end
+  end
+  for k in pairs(translation) do if not en[k] then print("missing enUS key", k); fail = fail + 1 end end
 end
-for k in pairs(de) do if not en[k] then print("missing enUS key", k); fail = fail + 1 end end
+GetLocale = function() return "zhCN" end
+assert(ns.SetLanguage("auto") == "zhCN" and ns.L.SIGNAL_NOW == "吞病")
+GetLocale = function() return "frFR" end
+assert(ns.SetLanguage("auto") == "enUS")
 -- A key missing in a translation falls back to English.
 ns.LOCALE_TABLES.deDE.SECONDS_FMT = nil
 ns.SetLanguage("deDE")

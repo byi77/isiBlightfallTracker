@@ -7,6 +7,7 @@ ignore:
   - .github
   - .gitignore
   - AGENTS.md
+  - PATCH_12_2_0.md
   - .luarc.json
   - tests
   - media

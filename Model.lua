@@ -82,6 +82,16 @@ local EPIDEMIC_SPELLS = { [207317] = true, [1237172] = true, [383269] = true } -
 
 local SOUL_REAPER_SPELLS = { [343294] = true, [448229] = true }
 local SOUL_REAPER_DEBUFF_SECONDS = 8
+-- WoW 12.2 Unholy class set, 2 pieces (1322191): every Scourge Strike extends
+-- the Soul Reaper debuff by 1.5 s, at most 6 times. Item set 2116; every raid
+-- difficulty shares these item IDs. Nobody owns them before 12.2.
+local SET_12_2_ITEMS = { [281773] = true, [281774] = true, [281775] = true, [281776] = true, [281778] = true }
+local SET_12_2_SLOTS = { 1, 3, 5, 7, 10 } -- head, shoulder, chest, legs, hands
+local SET_12_2_EXTENSION_SECONDS = 1.5
+local SET_12_2_MAX_EXTENSIONS = 6
+-- The set text names Scourge Strike only; whether Vampiric Strike counts too is
+-- unconfirmed (PATCH_12_2_0.md).
+local SET_12_2_EXTENDERS = { [55090] = true }
 local DARK_TRANSFORMATION_COOLDOWN = 45
 local DARK_TRANSFORMATION_DURATION = 15
 -- SimC applies the Soul Reaper rule only with at most 3 enemies (or a boss)
@@ -257,6 +267,7 @@ local state = {
   dpTotal = nil,
   tooltipStatus = "unknown",
   soulReaperEnds = nil,
+  soulReaperExtensions = 0, -- of the current debuff (12.2 set)
   darkTransformationAt = nil,
   bossEncounter = false, -- between ENCOUNTER_START and ENCOUNTER_END
 }
@@ -521,6 +532,7 @@ function Model.OnPlayerCast(spellID, now)
   end
   if SOUL_REAPER_SPELLS[spellID] then
     state.soulReaperEnds = now + SOUL_REAPER_DEBUFF_SECONDS
+    state.soulReaperExtensions = 0
     return "soul-reaper-window"
   end
   -- Same order as the game: extensions only touch ticking plagues, then the
@@ -534,6 +546,16 @@ function Model.OnPlayerCast(spellID, now)
   if DT_EXTENDERS[spellID] and state.dtEndsAt and state.dtEndsAt > now then
     state.dtEndsAt = state.dtEndsAt + ETERNAL_AGONY_SECONDS
     table.insert(tags, "dt+" .. ETERNAL_AGONY_SECONDS)
+  end
+  if
+    state.hasSet122
+    and SET_12_2_EXTENDERS[spellID]
+    and Remaining(state.soulReaperEnds, now) > 0
+    and state.soulReaperExtensions < SET_12_2_MAX_EXTENSIONS
+  then
+    state.soulReaperEnds = state.soulReaperEnds + SET_12_2_EXTENSION_SECONDS
+    state.soulReaperExtensions = state.soulReaperExtensions + 1
+    table.insert(tags, "soul-reaper+" .. SET_12_2_EXTENSION_SECONDS)
   end
   -- Ticking state before this cast: a plague the cast applies is not also
   -- extended by it.
@@ -560,9 +582,27 @@ function Model.OnPlayerCast(spellID, now)
   return #tags > 0 and table.concat(tags, ",") or nil
 end
 
--- Talents change only out of combat; refreshed on activation, spec change and
--- combat start. Returns the value for the log.
+-- True with at least two pieces of the 12.2 class set equipped. An unreadable
+-- slot counts as not worn: the debuff then keeps its base duration.
+local function HasSet122()
+  local getItemID = rawget(_G, "GetInventoryItemID")
+  if type(getItemID) ~= "function" then
+    return false
+  end
+  local pieces = 0
+  for _, slot in ipairs(SET_12_2_SLOTS) do
+    local ok, itemID = pcall(getItemID, "player", slot)
+    if ok and not ns.IsSecret(itemID) and itemID and SET_12_2_ITEMS[itemID] then
+      pieces = pieces + 1
+    end
+  end
+  return pieces >= 2
+end
+
+-- Talents and armor change only out of combat; refreshed on activation, spec
+-- change and combat start. Returns the Reaping value for the log.
 function Model.RefreshTalents()
+  state.hasSet122 = HasSet122()
   state.hasReaping = Model.HasReapingTalent()
   return state.hasReaping
 end

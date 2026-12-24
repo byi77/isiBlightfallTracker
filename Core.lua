@@ -195,6 +195,7 @@ local function SelfTest(reason)
     reason = reason,
     blightfall = hasBlightfall == nil and "unknown" or hasBlightfall,
     reaping = hasReaping == nil and "unknown" or hasReaping,
+    set122 = Model.state.hasSet122,
     blightburst = hasBlightburst == nil and "unknown" or hasBlightburst,
     inCombat = InCombatLockdown(),
     restrictions = RestrictionStates(),

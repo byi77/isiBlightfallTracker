@@ -316,3 +316,31 @@ M.ResetCalibration()
 M.NoteBlightfallCast(nil)
 M.NoteBlightfallCast(100)
 check(M.calibration.missingPrediction, "a missing prediction invalidates the comparison")
+
+-- WoW 12.2 Unholy set, 2 pieces: Scourge Strike extends Soul Reaper by 1.5 s, at most 6 times.
+IsPlayerSpell = function(id) return id == 377514 end
+C_SpellBook = nil
+local equipped = {}
+GetInventoryItemID = function(_, slot) return equipped[slot] end
+local function SoulReaperLeft(strikes, spellID)
+  M.RefreshTalents(); M.ResetCombatState()
+  M.OnPlayerCast(77575, 2000); M.OnPlayerCast(343294, 2000)
+  for i = 1, strikes do M.OnPlayerCast(spellID or 55090, 2000 + i) end
+  return M.Evaluate(2007).soulReaperLeft
+end
+check(SoulReaperLeft(6) == 1, "without the set Soul Reaper keeps 8s")
+equipped = { [1] = 281776 }
+check(SoulReaperLeft(6) == 1, "one set piece changes nothing")
+equipped = { [1] = 281776, [10] = 281775 }
+check(SoulReaperLeft(2) == 4, "two set pieces: two Scourge Strikes add 3s")
+check(SoulReaperLeft(4) == 7, "four Scourge Strikes add 6s")
+M.OnPlayerCast(55090, 2008); M.OnPlayerCast(55090, 2009); M.OnPlayerCast(55090, 2010)
+check(M.Evaluate(2010).soulReaperLeft == 7, "the seventh strike no longer extends (17s in total)")
+check(M.Evaluate(2016).soulReaperBonus == true, "the +20% bonus lasts as long as the extended debuff")
+M.OnPlayerCast(343294, 2016); M.OnPlayerCast(55090, 2017)
+check(M.Evaluate(2017).soulReaperLeft == 8.5, "a new Soul Reaper can be extended again")
+M.OnPlayerCast(55090, 2030)
+check(M.Evaluate(2030).soulReaperLeft == 0, "a strike does not revive an expired debuff")
+check(SoulReaperLeft(2, 433895) == 1, "Vampiric Strike does not extend it (unconfirmed, see PATCH_12_2_0.md)")
+GetInventoryItemID = function() error("masked") end
+check(SoulReaperLeft(6) == 1, "unreadable equipment counts as no set")
